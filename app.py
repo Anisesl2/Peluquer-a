@@ -66,6 +66,16 @@ h1,h2,h3,h4 {color:var(--champagne-light)!important;font-family:system-ui,sans-s
 .st-key-agenda_visual [class*="st-key-agenda_cobrada_"] button {background:#235c92;}
 .st-key-agenda_visual button[kind="primary"] {outline:3px solid #e2c48e;outline-offset:-3px;}
 @media(max-width:600px){.st-key-agenda_visual button{font-size:13px;min-height:72px;}}
+
+.st-key-reserva_servicios [data-testid="stHorizontalBlock"], .st-key-reserva_dias [data-testid="stHorizontalBlock"], .st-key-reserva_horas [data-testid="stHorizontalBlock"] {display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px!important;}
+.st-key-reserva_servicios_admin [data-testid="stHorizontalBlock"], .st-key-reserva_servicios [data-testid="stHorizontalBlock"] {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));}
+.st-key-reserva_servicios [data-testid="stColumn"],.st-key-reserva_dias [data-testid="stColumn"],.st-key-reserva_horas [data-testid="stColumn"] {width:100%!important;min-width:0!important;}
+.st-key-reserva_servicios_admin button,.st-key-reserva_servicios button {min-height:110px;background:#303b49;}
+.st-key-reserva_horas button {background:#246747;min-height:54px;}
+.st-key-reserva_horas [class*="st-key-r_ocupada_"] button {background:#963c3c;opacity:.8;}
+.st-key-reserva_horas [class*="st-key-r_pasada_"] button {background:#41454b;opacity:.65;}
+.st-key-reserva_horas button[kind="primary"],.st-key-reserva_dias button[kind="primary"] {background:#c7ad7b;color:#171713!important;}
+@media(max-width:600px){.st-key-reserva_servicios button,.st-key-reserva_dias button,.st-key-reserva_horas button{font-size:14px;padding:6px;}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -534,6 +544,8 @@ if "mensaje_pin" not in st.session_state:
 
 def ir_a(pagina):
     st.session_state.pagina = pagina
+    if pagina == "Reservar":
+        st.session_state.pop("reserva_flujo", None)
     if pagina == "Propietario":
         st.session_state.seccion_admin = None
     st.rerun()
@@ -615,143 +627,101 @@ def pagina_servicios():
 # PÁGINA DE RESERVAS
 # ============================================================
 
+def elegir_servicio_tactil(servicios, clave, seleccionado=None):
+    with st.container(key="reserva_servicios" if clave == "publico" else "reserva_servicios_admin"):
+        for i in range(0, len(servicios), 2):
+            for col, servicio in zip(st.columns(2), servicios[i:i+2]):
+                with col:
+                    if st.button(f"✂️ {servicio['nombre']} · {euros(servicio['precio'])}", key=f"{clave}_serv_{servicio['id']}", type="primary" if seleccionado == servicio['id'] else "secondary", use_container_width=True):
+                        return servicio['id']
+    return None
+
+
 def pagina_reservar():
-
-    st.markdown("""
-    <div class="section-title">
-        <h2>RESERVA TU CITA</h2>
-        <div class="gold-line"></div>
-        <p>Reserva tu próximo corte de forma rápida y sencilla.</p>
-    </div>
-    """, unsafe_allow_html=True)
-
-    servicios = obtener_servicios(activos=True)
-
-    if not servicios:
-        st.warning("No hay servicios disponibles para reservar.")
+    st.header("Reserva tu cita")
+    r = st.session_state.setdefault("reserva_flujo", {"paso": 1})
+    paso = r["paso"]
+    hoy = datetime.now(ZoneInfo("Europe/Madrid")).date()
+    if paso == 4:
+        st.success("¡Reserva confirmada!")
+        st.write(r["resumen"])
+        if st.button("Nueva reserva", use_container_width=True):
+            st.session_state.pop("reserva_flujo", None)
+            st.rerun()
         return
-
-    nombres = [s["nombre"] for s in servicios]
-
-    # IMPORTANTE:
-    # Los campos ya no están dentro de st.form(). Así Streamlit
-    # actualiza la página al cambiar la fecha y consulta al momento
-    # los horarios disponibles para ese día.
-
-    cliente = st.text_input(
-        "Nombre y apellidos",
-        placeholder="Escribe tu nombre",
-        key="reserva_cliente"
-    )
-
-    telefono = st.text_input(
-        "Teléfono",
-        placeholder="Tu número de teléfono",
-        key="reserva_telefono"
-    )
-
-    servicio_nombre = st.selectbox(
-        "Selecciona tu servicio",
-        nombres,
-        key="reserva_servicio"
-    )
-
-    servicio_elegido = next(
-        s for s in servicios
-        if s["nombre"] == servicio_nombre
-    )
-
-    st.markdown(
-        f"<h3 style='text-align:center;'>Precio: {euros(servicio_elegido['precio'])}</h3>",
-        unsafe_allow_html=True
-    )
-
-    fecha_seleccionada = st.date_input(
-        "Selecciona el día",
-        min_value=date.today(),
-        value=date.today(),
-        key="reserva_fecha"
-    )
-
-    # La consulta se vuelve a ejecutar automáticamente al cambiar la fecha.
-    disponibles = horarios_disponibles(fecha_seleccionada)
-
-    if disponibles:
-        # La clave incluye la fecha para que, al cambiar de día,
-        # no se conserve por error la hora elegida para otra fecha.
-        hora_seleccionada = st.selectbox(
-            "Selecciona la hora",
-            disponibles,
-            index=None,
-            placeholder="Elige una hora disponible",
-            key=f"reserva_hora_{fecha_seleccionada.isoformat()}"
-        )
-    else:
-        hora_seleccionada = None
-        st.warning("No quedan horas disponibles para este día.")
-
-    aceptar = st.checkbox(
-        "He leído y acepto la política de privacidad.",
-        key="reserva_aceptar_privacidad"
-    )
-
-    enviar = st.button(
-        "CONFIRMAR MI RESERVA",
-        use_container_width=True,
-        key="confirmar_reserva"
-    )
-
+    st.progress(paso / 3, text=f"Paso {paso} de 3 · " + ["Servicio", "Horario", "Tus datos"][paso-1])
+    servicios = obtener_servicios(activos=True)
+    servicio = next((x for x in servicios if x['id'] == r.get('servicio')), None)
+    if paso > 1 and not servicio:
+        r['paso'] = 1
+        st.rerun()
+    if paso == 1:
+        st.subheader("¿Qué servicio necesitas?")
+        if not servicios:
+            st.warning("No hay servicios disponibles.")
+        sid = elegir_servicio_tactil(servicios, "publico")
+        if sid is not None:
+            r.update(servicio=sid, paso=2)
+            st.rerun()
+        return
+    st.caption(f"{servicio['nombre']} · {euros(servicio['precio'])}")
+    if st.button("← Atrás", key="reserva_atras"):
+        r['paso'] -= 1
+        st.rerun()
+    if paso == 2:
+        st.subheader("¿Cuándo quieres venir?")
+        r.setdefault('fecha', hoy)
+        r.setdefault('otro', False)
+        with st.container(key="reserva_dias"):
+            for col, etiqueta, fecha in zip(st.columns(3), ['Hoy','Mañana','Otro día'], [hoy,hoy+timedelta(days=1),None]):
+                with col:
+                    if st.button(etiqueta, key=f"r_dia_{etiqueta}", type="primary" if (r['otro'] if fecha is None else not r['otro'] and r['fecha']==fecha) else "secondary", use_container_width=True):
+                        r['otro'] = fecha is None
+                        if fecha is not None: r['fecha'] = fecha
+                        r.pop('hora',None)
+                        st.rerun()
+        if r['otro']:
+            fecha = st.date_input("Elige el día", value=max(hoy,r['fecha']), min_value=hoy, key="r_calendario")
+            if fecha != r['fecha']: r.pop('hora',None)
+            r['fecha'] = fecha
+        fecha = max(hoy,r['fecha']); r['fecha'] = fecha
+        ocupadas = set(obtener_horas_ocupadas(fecha))
+        ahora = datetime.now(ZoneInfo("Europe/Madrid"))
+        st.caption("Verde: libre · Rojo: ocupado · Gris: pasado")
+        with st.container(key="reserva_horas"):
+            for titulo in ('Mañana','Tarde'):
+                st.markdown(f"### {titulo}")
+                horas = [h for h in generar_horarios() if (h < '15:00') == (titulo == 'Mañana')]
+                for i in range(0,len(horas),3):
+                    for col,h in zip(st.columns(3),horas[i:i+3]):
+                        estado = 'ocupada' if h in ocupadas else 'pasada' if (fecha,h) <= (ahora.date(),ahora.strftime('%H:%M')) else 'libre'
+                        with col:
+                            if st.button(h + (' · Ocupada' if estado=='ocupada' else ''), key=f"r_{estado}_{h}", disabled=estado!='libre', type="primary" if r.get('hora')==h else "secondary", use_container_width=True):
+                                r.update(hora=h,paso=3)
+                                st.rerun()
+        return
+    st.subheader("Confirma tus datos")
+    st.info(f"{servicio['nombre']} · {r['fecha']:%d/%m/%Y} · {r['hora']} · {euros(servicio['precio'])}")
+    with st.form("reserva_confirmacion"):
+        cliente = st.text_input("Nombre y apellidos", value=r.get('cliente',''))
+        telefono = st.text_input("Teléfono", value=r.get('telefono',''))
+        aceptar = st.checkbox("He leído y acepto la política de privacidad.")
+        enviar = st.form_submit_button("CONFIRMAR CITA", use_container_width=True)
     if enviar:
-
-        if not cliente.strip():
-            st.error("Introduce tu nombre.")
-
-        elif not telefono.strip():
-            st.error("Introduce tu teléfono.")
-
-        elif not aceptar:
-            st.error("Debes aceptar la política de privacidad.")
-
-        elif not hora_seleccionada:
-            st.error("Selecciona una hora disponible para reservar.")
-
-        elif hora_seleccionada not in horarios_disponibles(fecha_seleccionada):
-            st.error("Esa hora ya no está disponible. Selecciona otra.")
-
+        r.update(cliente=cliente,telefono=telefono)
+        if not cliente.strip() or not telefono.strip() or not aceptar:
+            st.error("Introduce tus datos y acepta la política de privacidad.")
+            return
+        ahora = datetime.now(ZoneInfo("Europe/Madrid"))
+        if (r['fecha'],r['hora']) <= (ahora.date(),ahora.strftime('%H:%M')) or r['hora'] not in generar_horarios():
+            st.error("El horario ya no es válido. Vuelve atrás y selecciona otro.")
+            return
+        if reservar_cita(cliente.strip(),telefono.strip(),servicio['nombre'],servicio['precio'],r['fecha'],r['hora']):
+            r['resumen'] = f"{cliente} · {servicio['nombre']} · {r['fecha']:%d/%m/%Y} · {r['hora']} · {euros(servicio['precio'])}"
+            r['paso'] = 4
+            st.rerun()
         else:
-            try:
-                guardada = reservar_cita(
-                    cliente.strip(),
-                    telefono.strip(),
-                    servicio_elegido["nombre"],
-                    servicio_elegido["precio"],
-                    fecha_seleccionada,
-                    hora_seleccionada
-                )
-
-                if not guardada:
-                    st.error(
-                        "Lo sentimos, otro cliente acaba de reservar esa hora. "
-                        "Selecciona otro horario."
-                    )
-                    st.rerun()
-
-                else:
-                    st.success("¡Tu cita se ha reservado correctamente!")
-                    st.markdown(f"""
-                    <div class="info-card">
-                        <h2 style="text-align:center;">¡RESERVA CONFIRMADA!</h2>
-                        <div class="gold-line"></div>
-                        <p><strong>Cliente:</strong> {escape(cliente)}</p>
-                        <p><strong>Servicio:</strong> {escape(servicio_elegido['nombre'])}</p>
-                        <p><strong>Fecha:</strong> {fecha_seleccionada.strftime('%d/%m/%Y')}</p>
-                        <p><strong>Hora:</strong> {escape(hora_seleccionada)}</p>
-                        <h2 style="text-align:center;">{euros(servicio_elegido['precio'])}</h2>
-                    </div>
-                    """, unsafe_allow_html=True)
-
-            except Exception as e:
-                st.error(f"No se ha podido guardar la reserva: {e}")
+            st.error("Otro cliente acaba de reservar esa hora. Vuelve atrás y elige otra.")
 
 
 # ============================================================
@@ -979,10 +949,19 @@ def panel_citas():
                 st.warning('No hay servicios activos.')
                 return
             opciones = {s['id']: s for s in servicios}
+            clave = f"agenda_servicio_{fecha}_{hora}"
+            sid = elegir_servicio_tactil(servicios, "admin", st.session_state.get(clave))
+            if sid is not None:
+                st.session_state[clave] = sid
+                st.rerun()
+            sid = st.session_state.get(clave)
+            if sid not in opciones:
+                st.info("Selecciona un servicio para continuar.")
+                return
+            st.caption(f"{opciones[sid]['nombre']} · {euros(opciones[sid]['precio'])}")
             with st.form(f'agenda_alta_{fecha}_{hora}'):
                 cliente = st.text_input('Nombre del cliente')
                 telefono = st.text_input('Teléfono')
-                sid = st.selectbox('Servicio', list(opciones), format_func=lambda k: f"{opciones[k]['nombre']} — {euros(opciones[k]['precio'])}")
                 guardar = st.form_submit_button('REGISTRAR CITA', use_container_width=True)
             if guardar:
                 if not cliente.strip() or not telefono.strip():
