@@ -4,6 +4,7 @@ from psycopg2.extras import RealDictCursor
 from psycopg2.pool import ThreadedConnectionPool
 from contextlib import contextmanager
 from datetime import date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 from decimal import Decimal
 from html import escape
 import re
@@ -55,6 +56,16 @@ h1,h2,h3,h4 {color:var(--champagne-light)!important;font-family:system-ui,sans-s
 .footer {text-align:center;color:#aeb5bf;margin-top:24px;padding:16px;border-top:1px solid #39414c;}
 .service-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}.service-grid .info-card {text-align:center;overflow-wrap:anywhere;}
 @media(max-width:768px){.block-container{padding:1rem .75rem 2rem;}.st-key-menu_publico button,.st-key-menu_admin button{min-height:92px;font-size:16px;}.info-card{padding:12px;} .service-grid h3{font-size:16px;} [data-testid="stMetricValue"]{font-size:1.4rem;}}
+
+.st-key-agenda_visual [data-testid="stHorizontalBlock"] {display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px!important;}
+.st-key-agenda_visual [data-testid="stColumn"] {width:100%!important;min-width:0!important;}
+.st-key-agenda_visual button {min-height:78px;font-size:16px;padding:8px;}
+.st-key-agenda_visual [class*="st-key-agenda_libre_"] button {background:#246747;}
+.st-key-agenda_visual [class*="st-key-agenda_reservada_"] button {background:#963c3c;}
+.st-key-agenda_visual [class*="st-key-agenda_pendiente_"] button {background:#8a6015;}
+.st-key-agenda_visual [class*="st-key-agenda_cobrada_"] button {background:#235c92;}
+.st-key-agenda_visual button[kind="primary"] {outline:3px solid #e2c48e;outline-offset:-3px;}
+@media(max-width:600px){.st-key-agenda_visual button{font-size:13px;min-height:72px;}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -906,87 +917,86 @@ def pagina_propietario():
 # ============================================================
 
 def panel_citas():
-
-    st.subheader("Gestión de citas")
-
-    fecha_consulta = st.date_input(
-        "Selecciona el día",
-        value=date.today(),
-        key="fecha_citas_admin"
-    )
-
+    st.subheader("Agenda diaria")
+    fecha = st.date_input("Selecciona el día", value=date.today(), key="fecha_citas_admin")
     citas = consultar("""
-        SELECT id, cliente, telefono, servicio, precio,
-               fecha, hora, pagada
-        FROM public.citas
-        WHERE fecha = %s
-        ORDER BY hora
-    """, (fecha_consulta,))
-
-    total_citas = len(citas)
-
-    total_cobrado = sum(
-        (Decimal(str(c["precio"])) for c in citas if c["pagada"]),
-        Decimal("0")
-    )
-
-    pendiente = sum(
-        (Decimal(str(c["precio"])) for c in citas if not c["pagada"]),
-        Decimal("0")
-    )
-
+        SELECT id, cliente, telefono, servicio, precio, fecha, hora, pagada
+        FROM public.citas WHERE fecha = %s ORDER BY hora
+    """, (fecha,))
+    por_hora = {hora_texto(c['hora']): c for c in citas}
+    cobrado = sum((c['precio'] for c in citas if c['pagada']), Decimal('0'))
+    pendiente = sum((c['precio'] for c in citas if not c['pagada']), Decimal('0'))
     c1, c2, c3 = st.columns(3)
-
-    c1.metric("Citas del día", total_citas)
-    c2.metric("Cobrado", euros(total_cobrado))
+    c1.metric("Citas", len(citas))
+    c2.metric("Cobrado", euros(cobrado))
     c3.metric("Pendiente", euros(pendiente))
-
-    st.markdown("---")
-
-    if not citas:
-        st.info("No hay citas para este día.")
+    if st.session_state.pop('agenda_mensaje', None):
+        st.success("Operación realizada correctamente.")
+    st.caption("🟩 Libre · 🟥 Reservada · 🟨 Pendiente de cobro · 🟦 Cobrada")
+    ahora = datetime.now(ZoneInfo('Europe/Madrid'))
+    def estado(hora):
+        cita = por_hora.get(hora)
+        if not cita:
+            return 'libre', 'Libre'
+        if cita['pagada']:
+            return 'cobrada', 'Cobrada'
+        if (fecha, hora) <= (ahora.date(), ahora.strftime('%H:%M')):
+            return 'pendiente', 'Pendiente'
+        return 'reservada', 'Reservada'
+    seleccion = st.session_state.get('agenda_seleccion')
+    horarios = sorted(set(generar_horarios()) | set(por_hora))
+    with st.container(key='agenda_visual'):
+        for titulo, horas in [('Mañana', [h for h in horarios if h < '15:00']), ('Tarde', [h for h in horarios if h >= '15:00'])]:
+            st.markdown(f'### {titulo}')
+            for i in range(0, len(horas), 3):
+                for col, hora in zip(st.columns(3), horas[i:i+3]):
+                    color, etiqueta = estado(hora)
+                    with col:
+                        if st.button(f'{hora} · {etiqueta}', key=f'agenda_{color}_{hora.replace(":", "")}', type='primary' if seleccion == (fecha, hora) else 'secondary', use_container_width=True):
+                            st.session_state.agenda_seleccion = (fecha, hora)
+                            seleccion = (fecha, hora)
+    if not seleccion or seleccion[0] != fecha:
+        st.info('Pulsa un horario para gestionar la cita.')
         return
-
-    for cita in citas:
-
-        hora = hora_texto(cita["hora"])
-
-        with st.container(border=True):
-
-            c1, c2, c3 = st.columns([2, 2, 1])
-
-            with c1:
-                st.markdown(f"### {hora}")
-                st.write(f"**Cliente:** {cita['cliente']}")
-                st.write(f"**Teléfono:** {cita['telefono']}")
-
-            with c2:
-                st.write(f"**Servicio:** {cita['servicio']}")
-                st.write(f"**Precio:** {euros(cita['precio'])}")
-
-                if cita["pagada"]:
-                    st.success("PAGADA")
+    hora = seleccion[1]
+    with st.container(border=True):
+        st.subheader(f'{hora} · {fecha.strftime("%d/%m/%Y")}')
+        cita = por_hora.get(hora)
+        if cita:
+            st.write('Cliente:', cita['cliente'])
+            st.write('Teléfono:', cita['telefono'])
+            st.write('Servicio:', cita['servicio'])
+            st.metric('Importe', euros(cita['precio']))
+            if cita['pagada']:
+                st.success('CITA COBRADA')
+            elif st.button('COBRAR CITA', key=f'agenda_cobrar_{cita["id"]}', type='primary', use_container_width=True):
+                ejecutar('UPDATE public.citas SET pagada = TRUE WHERE id = %s AND pagada = FALSE', (cita['id'],))
+                st.session_state.agenda_mensaje = True
+                st.rerun()
+        elif hora in generar_horarios():
+            servicios = obtener_servicios(activos=True)
+            if not servicios:
+                st.warning('No hay servicios activos.')
+                return
+            opciones = {s['id']: s for s in servicios}
+            with st.form(f'agenda_alta_{fecha}_{hora}'):
+                cliente = st.text_input('Nombre del cliente')
+                telefono = st.text_input('Teléfono')
+                sid = st.selectbox('Servicio', list(opciones), format_func=lambda k: f"{opciones[k]['nombre']} — {euros(opciones[k]['precio'])}")
+                guardar = st.form_submit_button('REGISTRAR CITA', use_container_width=True)
+            if guardar:
+                if not cliente.strip() or not telefono.strip():
+                    st.error('Introduce nombre y teléfono.')
                 else:
-                    st.warning("PENDIENTE DE COBRO")
-
-            with c3:
-
-                if not cita["pagada"]:
-
-                    if st.button(
-                        "COBRAR",
-                        key=f"cobrar_cita_{cita['id']}",
-                        use_container_width=True
-                    ):
-
-                        ejecutar("""
-                            UPDATE public.citas
-                            SET pagada = TRUE
-                            WHERE id = %s
-                        """, (cita["id"],))
-
-                        st.success("Cita cobrada.")
+                    servicio = opciones[sid]
+                    if reservar_cita(cliente.strip(), telefono.strip(), servicio['nombre'], servicio['precio'], fecha, hora):
+                        st.session_state.agenda_mensaje = True
                         st.rerun()
+                    else:
+                        st.error('Ese horario acaba de ocuparse. Actualiza la agenda.')
+        if st.button('Cerrar detalle', key='agenda_cerrar'):
+            st.session_state.pop('agenda_seleccion', None)
+            st.rerun()
 
 
 # ============================================================
