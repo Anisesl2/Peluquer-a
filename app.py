@@ -76,6 +76,14 @@ h1,h2,h3,h4 {color:var(--champagne-light)!important;font-family:system-ui,sans-s
 .st-key-reserva_horas [class*="st-key-r_pasada_"] button {background:#41454b;opacity:.65;}
 .st-key-reserva_horas button[kind="primary"],.st-key-reserva_dias button[kind="primary"] {background:#c7ad7b;color:#171713!important;}
 @media(max-width:600px){.st-key-reserva_servicios button,.st-key-reserva_dias button,.st-key-reserva_horas button{font-size:14px;padding:6px;}}
+
+/* Contraste de formularios en el tema oscuro, también con tema claro de Streamlit. */
+.stApp [data-testid="stWidgetLabel"], .stApp [data-testid="stWidgetLabel"] p,
+.stApp [data-testid="stWidgetLabel"] span, .stApp [data-testid="stCheckbox"] label,
+.stApp [data-testid="stCheckbox"] label p {color:#f4f4f5!important;font-size:16px!important;font-weight:600;}
+.stApp [data-testid="stTextInput"] [data-baseweb="input"] {background:#303b49!important;border-color:#687687!important;}
+.stApp [data-testid="stTextInput"] input {background:#303b49!important;color:#ffffff!important;caret-color:#ffffff;font-size:16px!important;}
+.stApp [data-testid="stTextInput"] input::placeholder {color:#c6ced8!important;opacity:1;}
 </style>
 """, unsafe_allow_html=True)
 
@@ -703,8 +711,8 @@ def pagina_reservar():
     st.subheader("Confirma tus datos")
     st.info(f"{servicio['nombre']} · {r['fecha']:%d/%m/%Y} · {r['hora']} · {euros(servicio['precio'])}")
     with st.form("reserva_confirmacion"):
-        cliente = st.text_input("Nombre y apellidos", value=r.get('cliente',''))
-        telefono = st.text_input("Teléfono", value=r.get('telefono',''))
+        cliente = st.text_input("Nombre y apellidos", value=r.get('cliente',''), placeholder="Escribe tu nombre y apellidos")
+        telefono = st.text_input("Teléfono", value=r.get('telefono',''), placeholder="Escribe tu número de teléfono")
         aceptar = st.checkbox("He leído y acepto la política de privacidad.")
         enviar = st.form_submit_button("CONFIRMAR CITA", use_container_width=True)
     if enviar:
