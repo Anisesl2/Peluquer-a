@@ -26,343 +26,33 @@ st.set_page_config(
 
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap');
-
-:root {
-    --carbon: #111211;
-    --anthracite: #1b1c1a;
-    --surface: #222320;
-    --surface-soft: #292a26;
-    --champagne: #c7ad7b;
-    --champagne-light: #dfcca5;
-    --cream: #eee9df;
-    --muted: #aaa69d;
-    --line: rgba(199,173,123,.22);
-}
-
-html, body, [class*="css"] {
-    font-family: 'DM Sans', sans-serif;
-}
-
-.stApp {
-    background:
-        radial-gradient(ellipse at 50% -15%, rgba(199,173,123,.075), transparent 42%),
-        var(--carbon);
-    color: var(--cream);
-}
-
-header[data-testid="stHeader"] {
-    background: rgba(17,18,17,.94);
-}
-
-.block-container {
-    max-width: 1280px;
-    padding: 1.35rem 2.2rem 3.5rem;
-}
-
-h1, h2, h3, h4 {
-    color: var(--champagne-light) !important;
-    font-family: 'Playfair Display', Georgia, serif;
-    font-weight: 500;
-    letter-spacing: .01em;
-}
-
-p, label, span, div {
-    color: inherit;
-}
-
-a { color: var(--champagne-light) !important; }
-
-.stButton > button, .stLinkButton > a, div[data-testid="stFormSubmitButton"] button {
-    background: linear-gradient(135deg, #d8c49b 0%, #b89b68 100%);
-    color: #171713 !important;
-    border: 1px solid rgba(235,220,188,.55);
-    border-radius: 4px;
-    font-family: 'DM Sans', sans-serif;
-    font-weight: 700;
-    letter-spacing: .075em;
-    min-height: 48px;
-    padding: .65rem 1.1rem;
-    box-shadow: 0 5px 18px rgba(0,0,0,.18);
-    transition: transform .2s ease, filter .2s ease, box-shadow .2s ease;
-}
-
-.stButton > button:hover, .stLinkButton > a:hover,
-div[data-testid="stFormSubmitButton"] button:hover {
-    background: linear-gradient(135deg, #ead9b5 0%, #c7ad7b 100%);
-    color: #111 !important;
-    border-color: var(--champagne-light);
-    transform: translateY(-1px);
-    box-shadow: 0 8px 22px rgba(0,0,0,.28);
-}
-
-div[data-testid="stForm"] {
-    background: linear-gradient(145deg, rgba(37,38,34,.98), rgba(27,28,26,.98));
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 24px;
-    box-shadow: 0 12px 34px rgba(0,0,0,.16);
-}
-
-div[data-baseweb="input"], div[data-baseweb="select"], div[data-baseweb="textarea"] {
-    background-color: var(--surface-soft);
-}
-
-div[data-testid="stTextInput"] input,
-div[data-testid="stNumberInput"] input,
-div[data-testid="stDateInput"] input,
-div[data-testid="stTextArea"] textarea {
-    background: var(--surface-soft);
-    color: var(--cream);
-    border-color: rgba(199,173,123,.24);
-    border-radius: 4px;
-}
-
-div[data-testid="stTabs"] button {
-    color: var(--champagne-light);
-    font-weight: 600;
-}
-
-div[data-testid="stMetric"] {
-    background: linear-gradient(145deg, #242521, #1b1c1a);
-    border: 1px solid var(--line);
-    padding: 17px;
-    border-radius: 7px;
-}
-
-div[data-testid="stMetricValue"] {
-    color: var(--champagne-light);
-}
-
-div[data-testid="stMetricLabel"] {
-    color: var(--muted);
-}
-
-hr { border-color: var(--line); }
-
-.hero {
-    min-height: 610px;
-    background-size: cover;
-    background-position: center 44%;
-    background-repeat: no-repeat;
-    border: 1px solid rgba(223,204,165,.2);
-    border-radius: 5px;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    text-align: center;
-    padding: 48px 34px;
-    position: relative;
-    margin: 12px 0 30px;
-    box-shadow: 0 24px 60px rgba(0,0,0,.32);
-}
-
-.hero::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background:
-        linear-gradient(180deg, rgba(10,11,10,.28) 0%, rgba(10,11,10,.46) 42%, rgba(10,11,10,.88) 100%),
-        linear-gradient(90deg, rgba(10,11,10,.30), transparent 55%, rgba(10,11,10,.22));
-}
-
-.hero-content {
-    position: relative;
-    z-index: 1;
-    max-width: 860px;
-}
-
-.hero-logo {
-    max-width: 118px;
-    max-height: 100px;
-    object-fit: contain;
-    margin: 0 auto 25px;
-    filter: drop-shadow(0 4px 14px rgba(0,0,0,.4));
-}
-
-.hero-label {
-    color: var(--champagne-light);
-    letter-spacing: .34em;
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    margin-bottom: 17px;
-}
-
-.hero h1 {
-    font-size: clamp(34px, 5.6vw, 68px);
-    line-height: 1.08;
-    color: #f1e7d3 !important;
-    font-weight: 500;
-    text-transform: uppercase;
-    letter-spacing: .055em;
-    margin: 0 0 18px;
-    text-shadow: 0 3px 22px rgba(0,0,0,.4);
-}
-
-.hero p {
-    color: #f0ece4;
-    font-size: clamp(14px, 1.5vw, 17px);
-    line-height: 1.85;
-    max-width: 650px;
-    margin: 0 auto;
-}
-
-.section-title {
-    text-align: center;
-    margin: 54px 0 30px;
-}
-
-.section-title h2 {
-    font-size: clamp(25px, 3vw, 34px);
-    letter-spacing: .07em;
-}
-
-.section-title p {
-    color: var(--muted);
-    font-size: 14px;
-    letter-spacing: .025em;
-}
-
-.info-card {
-    background: linear-gradient(145deg, #242521, #1b1c1a);
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    padding: 25px;
-    min-height: 100%;
-    box-shadow: 0 10px 28px rgba(0,0,0,.13);
-}
-
-.info-card h3 {
-    color: var(--champagne-light);
-    font-family: 'Playfair Display', Georgia, serif;
-    font-weight: 500;
-    margin-bottom: 12px;
-}
-
-.info-card p { color: #d0ccc3; line-height: 1.7; }
-
-.gold-line {
-    width: 54px;
-    height: 1px;
-    background: var(--champagne);
-    margin: 17px auto 21px;
-}
-
-.footer {
-    text-align: center;
-    padding: 38px 10px 20px;
-    margin-top: 58px;
-    border-top: 1px solid var(--line);
-    color: var(--muted);
-    font-size: 13px;
-    letter-spacing: .025em;
-}
-
-.footer strong {
-    color: var(--champagne-light);
-    font-family: 'Playfair Display', Georgia, serif;
-    font-size: 18px;
-    font-weight: 500;
-    letter-spacing: .08em;
-}
-
-.brand-logo {
-    max-height: 90px;
-    object-fit: contain;
-    margin-bottom: 15px;
-}
-
-.small-text { color: var(--muted); font-size: 12px; }
-
-div[data-testid="stAlert"] { border-radius: 6px; }
-
-[data-testid="stVerticalBlock"] > [data-testid="stHorizontalBlock"] {
-    gap: 1.1rem;
-}
-
-@media (max-width: 768px) {
-    .block-container {
-        padding: .65rem .85rem 2.5rem;
-    }
-
-    .hero {
-        min-height: 500px;
-        padding: 35px 20px;
-        margin: 4px 0 22px;
-        background-position: center;
-    }
-
-    .hero-logo {
-        max-width: 88px;
-        max-height: 78px;
-        margin-bottom: 20px;
-    }
-
-    .hero-label {
-        font-size: 9px;
-        letter-spacing: .24em;
-    }
-
-    .hero h1 {
-        font-size: clamp(29px, 9vw, 43px);
-        letter-spacing: .035em;
-    }
-
-    .hero p {
-        font-size: 14px;
-        line-height: 1.65;
-    }
-
-    .section-title {
-        margin: 38px 0 22px;
-    }
-
-    .section-title h2 {
-        font-size: 25px;
-        letter-spacing: .04em;
-    }
-
-    .info-card {
-        padding: 19px;
-        margin-bottom: 12px;
-    }
-
-    div[data-testid="stForm"] {
-        padding: 16px 13px;
-    }
-
-    div[data-testid="stMetric"] {
-        padding: 12px;
-    }
-
-    div[data-testid="stMetricValue"] {
-        font-size: 1.35rem;
-    }
-
-    .stButton > button, .stLinkButton > a,
-    div[data-testid="stFormSubmitButton"] button {
-        min-height: 47px;
-        font-size: 12px;
-        letter-spacing: .045em;
-    }
-
-    div[data-testid="stTabs"] button {
-        font-size: 12px;
-        padding: 8px 9px;
-    }
-
-    .footer { margin-top: 38px; }
-}
-
-@media (max-width: 420px) {
-    .block-container { padding-left: .65rem; padding-right: .65rem; }
-    .hero { min-height: 455px; }
-    .hero h1 { font-size: 29px; }
-    .info-card { padding: 16px; }
-}
+:root {--cream:#f4f4f5;--muted:#aeb5bf;--champagne-light:#e2c48e;--line:#39414c;}
+.stApp {background:#141619;color:var(--cream);font-family:system-ui,sans-serif;}
+header[data-testid="stHeader"] {background:#141619;}
+.block-container {max-width:1100px;padding:2rem 1.5rem 2rem;}
+h1,h2,h3,h4 {color:var(--champagne-light)!important;font-family:system-ui,sans-serif;}
+.stButton button, .stFormSubmitButton button {background:#303b49;color:white!important;border:1px solid #536173;border-radius:12px;min-height:56px;font-size:17px;font-weight:650;width:100%;white-space:normal;}
+.stButton button:hover,.stFormSubmitButton button:hover {filter:brightness(1.2);border-color:#e2c48e;color:white!important;}
+.stButton button p,.stFormSubmitButton button p {font-size:inherit;color:inherit;}
+.stButton button[kind="primary"],.stFormSubmitButton button {background:#24634a;}
+.st-key-menu_publico button,.st-key-menu_admin button {min-height:108px;font-size:20px;}
+.st-key-menu_publico [class*="st-key-nav_Reservar"] button,.st-key-menu_admin .st-key-admin_caja button {background:#24634a;}
+.st-key-menu_publico [class*="st-key-nav_Servicios"] button,.st-key-menu_admin .st-key-admin_citas button {background:#294c70;}
+.st-key-menu_publico .st-key-nav_Inicio button,.st-key-menu_admin .st-key-admin_servicios button {background:#73582d;}
+.st-key-menu_admin .st-key-admin_productos button {background:#654574;}
+.st-key-menu_admin .st-key-admin_salir button {background:#783939;}
+.st-key-menu_publico [data-testid="stHorizontalBlock"],.st-key-menu_admin [data-testid="stHorizontalBlock"] {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px!important;}
+.st-key-menu_publico [data-testid="stColumn"],.st-key-menu_admin [data-testid="stColumn"] {width:100%!important;min-width:0!important;}
+[data-testid="stMetric"],.info-card,[data-testid="stForm"] {background:#222831;border:1px solid #39414c;border-radius:12px;padding:18px;}
+[data-testid="stMetricValue"] {color:#e2c48e;}
+[data-testid="stMetricLabel"] {color:#e5e7eb;}
+[data-baseweb="input"],[data-baseweb="select"],[data-baseweb="textarea"] {min-height:48px;}
+[data-testid="stWidgetLabel"] p {font-size:16px;}
+.section-title {margin:16px 0;text-align:center;}.section-title p,.small-text {color:#aeb5bf;}
+.gold-line {height:2px;width:48px;background:#e2c48e;margin:12px auto;}
+.footer {text-align:center;color:#aeb5bf;margin-top:24px;padding:16px;border-top:1px solid #39414c;}
+.service-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}.service-grid .info-card {text-align:center;overflow-wrap:anywhere;}
+@media(max-width:768px){.block-container{padding:1rem .75rem 2rem;}.st-key-menu_publico button,.st-key-menu_admin button{min-height:92px;font-size:16px;}.info-card{padding:12px;} .service-grid h3{font-size:16px;} [data-testid="stMetricValue"]{font-size:1.4rem;}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -814,6 +504,8 @@ if "mensaje_pin" not in st.session_state:
 
 def ir_a(pagina):
     st.session_state.pagina = pagina
+    if pagina == "Propietario":
+        st.session_state.seccion_admin = None
     st.rerun()
 
 
@@ -822,49 +514,24 @@ def ir_a(pagina):
 # ============================================================
 
 def mostrar_encabezado(config):
-
+    nombre = escape(config.get("nombre", "PELUQUERÍA"))
     logo = config.get("logo", "").strip()
-    nombre = config.get("nombre", "PELUQUERÍA")
+    if logo:
+        st.image(logo, width=100)
+    st.markdown(f"<h1 style='text-align:center'>✂ {nombre}</h1>", unsafe_allow_html=True)
+    paginas = [("Reservar", "📅 Reservar cita"), ("Servicios", "✂️ Servicios y precios"),
+               ("Inicio", "🏠 Inicio"), ("Propietario", "🔐 Propietario")]
+    if st.session_state.pagina == "Inicio":
+        with st.container(key="menu_publico"):
+            for i in range(0, len(paginas), 2):
+                for col, (pagina, texto) in zip(st.columns(2), paginas[i:i+2]):
+                    with col:
+                        if st.button(texto, key=f"nav_{pagina}", use_container_width=True):
+                            ir_a(pagina)
+    else:
+        if st.button("← Menú principal", key="volver_inicio", use_container_width=True):
+            ir_a("Inicio")
 
-    c1, c2 = st.columns([1, 3])
-
-    with c1:
-        if logo:
-            try:
-                st.image(logo, width=150)
-            except Exception:
-                st.markdown(f"## ✂️ {escape(nombre)}")
-        else:
-            st.markdown(f"## ✂️ {escape(nombre)}")
-
-    with c2:
-        st.markdown(
-            f"<div style='text-align:right;padding-top:18px;color:#d6ad60;font-weight:700;letter-spacing:2px;'>"
-            f"{escape(nombre.upper())}</div>",
-            unsafe_allow_html=True
-        )
-
-    st.markdown("<hr>", unsafe_allow_html=True)
-
-    columnas = st.columns(6, gap="small", wrap=False)
-
-    paginas = [
-        ("Inicio", "⌂ Inicio"),
-        ("Servicios", "✂ Servicios"),
-        ("Reservar", "📅 Reservar"),
-        ("Galería", "📸 Galería"),
-        ("Contacto", "📍 Contacto"),
-        ("Propietario", "🔐 Propietario")
-    ]
-
-    for columna, (pagina, texto) in zip(columnas, paginas):
-        with columna:
-            if st.button(
-                texto,
-                key=f"nav_{pagina}",
-                use_container_width=True
-            ):
-                ir_a(pagina)
 
 
 # ============================================================
@@ -891,121 +558,10 @@ def mostrar_footer(config):
 # ============================================================
 
 def pagina_inicio(config):
+    eslogan = escape(config.get("eslogan", ""))
+    descripcion = escape(config.get("descripcion", ""))
+    st.markdown(f'<div class="section-title"><h2>{eslogan}</h2><p>{descripcion}</p></div>', unsafe_allow_html=True)
 
-    nombre = escape(config.get("nombre", "PELUQUERÍA"))
-    eslogan = escape(config.get("eslogan", "TU ESTILO, NUESTRA PASIÓN"))
-    descripcion = escape(config.get("descripcion", "Cuidamos cada detalle para ti."))
-
-    foto = config.get("foto_portada", "").strip()
-    logo = config.get("logo", "").strip()
-
-    if not foto:
-        foto = "https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=1800&q=85"
-
-    logo_html = (
-        f"<img class='hero-logo' src='{escape(logo, quote=True)}' alt='Logotipo de {nombre}'>"
-        if logo else ""
-    )
-
-    # La portada se renderiza con st.html (no como Markdown) para evitar
-    # que Streamlit muestre literalmente las etiquetas <div>, <h1> y <p>.
-    html_portada = f"""
-    <div class="hero" style="background-image:url('{escape(foto, quote=True)}');">
-        <div class="hero-content">
-            {logo_html}
-            <div class="hero-label">{nombre}</div>
-            <h1>{eslogan}</h1>
-            <div class="gold-line"></div>
-            <p>{descripcion}</p>
-        </div>
-    </div>
-    """
-
-    renderizador_html = getattr(st, "html", None)
-    if callable(renderizador_html):
-        renderizador_html(html_portada)
-    else:
-        # Compatibilidad con versiones antiguas de Streamlit.
-        st.markdown(html_portada, unsafe_allow_html=True)
-
-    centro = st.columns([1, 2, 1])
-
-    with centro[1]:
-        if st.button(
-            "📅  RESERVAR MI CITA",
-            use_container_width=True,
-            key="inicio_reservar"
-        ):
-            ir_a("Reservar")
-
-    st.markdown("""
-    <div class="section-title">
-        <h2>BIENVENIDO</h2>
-        <div class="gold-line"></div>
-        <p>Profesionalidad, estilo y atención personalizada.</p>
-    </div>
-    """, unsafe_allow_html=True)
-
-    c1, c2, c3 = st.columns(3)
-
-    with c1:
-        st.markdown("""
-        <div class="info-card">
-            <h3>✂️ Estilo</h3>
-            <p>Trabajamos cada corte cuidando los detalles y adaptándonos a tu personalidad.</p>
-        </div>
-        """, unsafe_allow_html=True)
-
-    with c2:
-        st.markdown("""
-        <div class="info-card">
-            <h3>⭐ Profesionalidad</h3>
-            <p>Atención cercana y un servicio pensado para que disfrutes de tu visita.</p>
-        </div>
-        """, unsafe_allow_html=True)
-
-    with c3:
-        st.markdown("""
-        <div class="info-card">
-            <h3>📅 Reserva online</h3>
-            <p>Elige tu servicio, selecciona el día y reserva tu cita cómodamente.</p>
-        </div>
-        """, unsafe_allow_html=True)
-
-    st.markdown("""
-    <div class="section-title">
-        <h2>NUESTROS SERVICIOS</h2>
-        <div class="gold-line"></div>
-        <p>Descubre nuestros cortes y tratamientos.</p>
-    </div>
-    """, unsafe_allow_html=True)
-
-    servicios = obtener_servicios(activos=True)
-
-    if servicios:
-        columnas = st.columns(min(3, len(servicios)))
-
-        for i, servicio in enumerate(servicios):
-            with columnas[i % len(columnas)]:
-                st.markdown(f"""
-                <div class="info-card">
-                    <h3>{escape(servicio['nombre'])}</h3>
-                    <h2>{euros(servicio['precio'])}</h2>
-                </div>
-                """, unsafe_allow_html=True)
-
-    else:
-        st.info("Próximamente publicaremos nuestros servicios.")
-
-    centro = st.columns([1, 2, 1])
-
-    with centro[1]:
-        if st.button(
-            "VER TODOS LOS SERVICIOS",
-            use_container_width=True,
-            key="inicio_servicios"
-        ):
-            ir_a("Servicios")
 
 
 # ============================================================
@@ -1013,39 +569,16 @@ def pagina_inicio(config):
 # ============================================================
 
 def pagina_servicios():
-
-    st.markdown("""
-    <div class="section-title">
-        <h2>NUESTROS SERVICIOS Y TARIFAS</h2>
-        <div class="gold-line"></div>
-        <p>Elige el servicio que mejor se adapta a ti.</p>
-    </div>
-    """, unsafe_allow_html=True)
-
+    st.header("Servicios y precios")
     servicios = obtener_servicios(activos=True)
-
     if not servicios:
         st.info("Actualmente no hay servicios publicados.")
         return
-
-    columnas = st.columns(3)
-
-    for i, servicio in enumerate(servicios):
-
-        with columnas[i % 3]:
-
-            st.markdown(f"""
-            <div class="info-card" style="margin-bottom:20px;">
-                <h3>✂️ {escape(servicio['nombre'])}</h3>
-                <h2>{euros(servicio['precio'])}</h2>
-                <p class="small-text">Servicio disponible bajo reserva.</p>
-            </div>
-            """, unsafe_allow_html=True)
-
-    st.markdown("---")
-
-    if st.button("📅 RESERVAR CITA", use_container_width=True):
+    tarjetas = "".join(f'<div class="info-card"><h3>{escape(x["nombre"])}</h3><h2>{euros(x["precio"])}</h2></div>' for x in servicios)
+    st.markdown(f'<div class="service-grid">{tarjetas}</div>', unsafe_allow_html=True)
+    if st.button("📅 RESERVAR CITA", use_container_width=True, type="primary"):
         ir_a("Reservar")
+
 
 
 # ============================================================
@@ -1195,123 +728,16 @@ def pagina_reservar():
 # PÁGINA DE GALERÍA
 # ============================================================
 
-def pagina_galeria(config):
 
-    st.markdown("""
-    <div class="section-title">
-        <h2>NUESTRA GALERÍA</h2>
-        <div class="gold-line"></div>
-        <p>Conoce nuestro espacio y algunos de nuestros trabajos.</p>
-    </div>
-    """, unsafe_allow_html=True)
 
-    galeria = config.get("galeria", "").strip()
-
-    if galeria:
-
-        imagenes = [
-            url.strip()
-            for url in galeria.splitlines()
-            if url.strip().startswith(("http://", "https://"))
-        ]
-
-        if imagenes:
-
-            columnas = st.columns(2)
-
-            for i, imagen in enumerate(imagenes):
-                with columnas[i % 2]:
-                    st.image(imagen, use_container_width=True)
-
-        else:
-            st.info("Todavía no hay fotografías publicadas.")
-
-    else:
-
-        st.markdown("""
-        <p style="text-align:center;color:#aaaaaa;">
-        Próximamente publicaremos fotografías de nuestros trabajos.
-        </p>
-        """, unsafe_allow_html=True)
-
-        st.image(
-            "https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=1400&q=85",
-            use_container_width=True
-        )
 
 
 # ============================================================
 # PÁGINA DE CONTACTO
 # ============================================================
 
-def pagina_contacto(config):
 
-    st.markdown("""
-    <div class="section-title">
-        <h2>CONTACTO</h2>
-        <div class="gold-line"></div>
-        <p>Estamos aquí para atenderte.</p>
-    </div>
-    """, unsafe_allow_html=True)
 
-    direccion = config.get("direccion", "").strip()
-    telefono = config.get("telefono", "").strip()
-    whatsapp = config.get("whatsapp", "").strip()
-    horario = config.get("horario", "").strip()
-
-    c1, c2 = st.columns(2)
-
-    with c1:
-
-        st.markdown("""
-        <div class="info-card">
-            <h3>📍 Nuestra ubicación</h3>
-        """, unsafe_allow_html=True)
-
-        st.write(direccion if direccion else "Dirección pendiente de configurar.")
-
-        st.markdown("</div>", unsafe_allow_html=True)
-
-        st.markdown("<br>", unsafe_allow_html=True)
-
-        st.markdown("""
-        <div class="info-card">
-            <h3>🕒 Horarios</h3>
-        """, unsafe_allow_html=True)
-
-        st.write(horario if horario else "Horario pendiente de configurar.")
-
-        st.markdown("</div>", unsafe_allow_html=True)
-
-    with c2:
-
-        st.markdown("""
-        <div class="info-card">
-            <h3>📞 Teléfono</h3>
-        """, unsafe_allow_html=True)
-
-        st.write(telefono if telefono else "Teléfono pendiente de configurar.")
-
-        st.markdown("</div>", unsafe_allow_html=True)
-
-        if whatsapp:
-
-            numero = re.sub(r"\D", "", whatsapp)
-
-            if numero:
-
-                st.markdown("<br>", unsafe_allow_html=True)
-
-                st.link_button(
-                    "💬 CONTACTAR POR WHATSAPP",
-                    f"https://wa.me/{numero}",
-                    use_container_width=True
-                )
-
-    st.markdown("---")
-
-    if st.button("📅 RESERVAR CITA", use_container_width=True):
-        ir_a("Reservar")
 
 
 # ============================================================
@@ -1413,6 +839,7 @@ def pagina_propietario():
 
             if verificar_pin(pin):
                 st.session_state.admin_autenticado = True
+                st.session_state.seccion_admin = None
                 st.rerun()
             else:
                 st.error("PIN incorrecto.")
@@ -1427,34 +854,32 @@ def pagina_propietario():
     </div>
     """, unsafe_allow_html=True)
 
-    if st.button("CERRAR SESIÓN", key="cerrar_admin"):
-        st.session_state.admin_autenticado = False
-        st.rerun()
-
-    pestañas = st.tabs([
-        "📅 Citas",
-        "💰 Caja",
-        "✂️ Servicios",
-        "🧴 Productos",
-        "🌐 Web"
-    ])
-
-    with pestañas[0]:
-        panel_citas()
-
-    with pestañas[1]:
-        panel_caja()
-
-    with pestañas[2]:
-        panel_servicios()
-
-    with pestañas[3]:
-        panel_productos()
-
-    with pestañas[4]:
-        panel_web()
-
-    panel_cambiar_pin()
+    opciones = [("citas", "📅 CITAS", panel_citas), ("caja", "💰 CAJA", panel_caja),
+                ("servicios", "✂️ SERVICIOS", panel_servicios), ("productos", "🧴 PRODUCTOS", panel_productos),
+                ("web", "⚙️ CONFIGURACIÓN", panel_web), ("salir", "🚪 SALIR", None)]
+    if "seccion_admin" not in st.session_state:
+        st.session_state.seccion_admin = None
+    if st.session_state.seccion_admin is None:
+        with st.container(key="menu_admin"):
+            for i in range(0, len(opciones), 2):
+                for col, (clave, texto, _) in zip(st.columns(2), opciones[i:i+2]):
+                    with col:
+                        if st.button(texto, key=f"admin_{clave}", use_container_width=True):
+                            if clave == "salir":
+                                st.session_state.admin_autenticado = False
+                            else:
+                                st.session_state.seccion_admin = clave
+                            st.rerun()
+    else:
+        if st.button("← Volver al panel", key="volver_panel", use_container_width=True):
+            st.session_state.seccion_admin = None
+            st.rerun()
+        for clave, _, funcion in opciones:
+            if clave == st.session_state.seccion_admin and funcion:
+                funcion()
+                if clave == "web":
+                    panel_cambiar_pin()
+                break
 
 
 # ============================================================
@@ -1975,51 +1400,12 @@ def panel_web():
             value=config.get("descripcion", "")
         )
 
-        sobre_nosotros = st.text_area(
-            "Sobre nosotros",
-            value=config.get("sobre_nosotros", "")
-        )
-
         st.markdown("### Identidad visual")
 
         logo = st.text_input(
             "URL del logotipo",
             value=config.get("logo", ""),
             help="Pega aquí el enlace público de tu logotipo."
-        )
-
-        foto_portada = st.text_input(
-            "URL de la fotografía principal",
-            value=config.get("foto_portada", "")
-        )
-
-        galeria = st.text_area(
-            "Fotografías de la galería",
-            value=config.get("galeria", ""),
-            help="Introduce una URL de imagen por línea."
-        )
-
-        st.markdown("### Datos de contacto")
-
-        direccion = st.text_input(
-            "Dirección",
-            value=config.get("direccion", "")
-        )
-
-        telefono = st.text_input(
-            "Teléfono",
-            value=config.get("telefono", "")
-        )
-
-        whatsapp = st.text_input(
-            "WhatsApp con prefijo internacional",
-            value=config.get("whatsapp", ""),
-            help="Ejemplo: 34600111222"
-        )
-
-        horario = st.text_area(
-            "Horario comercial",
-            value=config.get("horario", "")
         )
 
         guardar = st.form_submit_button(
@@ -2033,14 +1419,7 @@ def panel_web():
             "nombre": nombre,
             "eslogan": eslogan,
             "descripcion": descripcion,
-            "sobre_nosotros": sobre_nosotros,
-            "logo": logo,
-            "foto_portada": foto_portada,
-            "galeria": galeria,
-            "direccion": direccion,
-            "telefono": telefono,
-            "whatsapp": whatsapp,
-            "horario": horario
+            "logo": logo
         }
 
         for clave, valor in valores.items():
@@ -2068,6 +1447,8 @@ try:
 
     configuracion = obtener_configuracion()
 
+    if st.session_state.pagina not in ("Inicio", "Servicios", "Reservar", "Propietario"):
+        st.session_state.pagina = "Inicio"
     mostrar_encabezado(configuracion)
 
     pagina = st.session_state.pagina
@@ -2080,12 +1461,6 @@ try:
 
     elif pagina == "Reservar":
         pagina_reservar()
-
-    elif pagina == "Galería":
-        pagina_galeria(configuracion)
-
-    elif pagina == "Contacto":
-        pagina_contacto(configuracion)
 
     elif pagina == "Propietario":
         pagina_propietario()
