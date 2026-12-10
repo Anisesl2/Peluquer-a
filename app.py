@@ -1,6 +1,8 @@
 import streamlit as st
 import psycopg2
 from psycopg2.extras import RealDictCursor
+from psycopg2.pool import ThreadedConnectionPool
+from contextlib import contextmanager
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from html import escape
@@ -61,8 +63,10 @@ h1,h2,h3,h4 {color:var(--champagne-light)!important;font-family:system-ui,sans-s
 # CONEXIÓN A SUPABASE
 # ============================================================
 
-def conectar_db():
-    return psycopg2.connect(
+@st.cache_resource(show_spinner=False)
+def pool_db():
+    return ThreadedConnectionPool(
+        1, 10,
         host=st.secrets["DB_HOST"],
         port=st.secrets.get("DB_PORT", 5432),
         database=st.secrets["DB_NAME"],
@@ -73,32 +77,46 @@ def conectar_db():
     )
 
 
-def consultar(sql, parametros=None):
-    conexion = conectar_db()
+@contextmanager
+def conectar_db():
+    pool = pool_db()
+    conexion = pool.getconn()
+    descartar = False
     try:
+        if conexion.closed:
+            pool.putconn(conexion, close=True)
+            conexion = pool.getconn()
+        yield conexion
+    except (psycopg2.OperationalError, psycopg2.InterfaceError):
+        descartar = True
+        raise
+    finally:
+        pool.putconn(conexion, close=descartar or bool(conexion.closed))
+
+
+def consultar(sql, parametros=None):
+    with conectar_db() as conexion:
         with conexion.cursor(cursor_factory=RealDictCursor) as cursor:
             cursor.execute(sql, parametros or ())
             resultado = cursor.fetchall()
             return [dict(fila) for fila in resultado]
-    finally:
-        conexion.close()
+
 
 
 def ejecutar(sql, parametros=None):
-    conexion = conectar_db()
-    try:
-        with conexion.cursor(cursor_factory=RealDictCursor) as cursor:
-            cursor.execute(sql, parametros or ())
-            resultado = None
-            if cursor.description:
-                resultado = cursor.fetchall()
-            conexion.commit()
-            return [dict(fila) for fila in resultado] if resultado else []
-    except Exception:
-        conexion.rollback()
-        raise
-    finally:
-        conexion.close()
+    with conectar_db() as conexion:
+        try:
+            with conexion.cursor(cursor_factory=RealDictCursor) as cursor:
+                cursor.execute(sql, parametros or ())
+                resultado = None
+                if cursor.description:
+                    resultado = cursor.fetchall()
+                conexion.commit()
+                return [dict(fila) for fila in resultado] if resultado else []
+        except Exception:
+            conexion.rollback()
+            raise
+
 
 
 def euros(valor):
@@ -181,158 +199,159 @@ def guardar_nuevo_pin(pin):
 # INICIALIZACIÓN DE TABLAS
 # ============================================================
 
+@st.cache_resource(show_spinner=False)
 def inicializar_base_datos():
 
-    conexion = conectar_db()
+    with conectar_db() as conexion:
 
-    try:
-        with conexion.cursor() as cursor:
-
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS public.servicios (
-                    id SERIAL PRIMARY KEY,
-                    nombre VARCHAR(150) NOT NULL UNIQUE,
-                    precio NUMERIC(10,2) NOT NULL DEFAULT 0,
-                    activo BOOLEAN NOT NULL DEFAULT TRUE
-                );
-            """)
-
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS public.configuracion_web (
-                    clave VARCHAR(100) PRIMARY KEY,
-                    valor TEXT
-                );
-            """)
-
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS public.citas (
-                    id SERIAL PRIMARY KEY,
-                    cliente VARCHAR(150) NOT NULL,
-                    telefono VARCHAR(50) NOT NULL,
-                    servicio VARCHAR(150) NOT NULL,
-                    precio NUMERIC(10,2) NOT NULL DEFAULT 0,
-                    fecha DATE NOT NULL,
-                    hora TIME NOT NULL,
-                    pagada BOOLEAN NOT NULL DEFAULT FALSE
-                );
-            """)
-
-            # Supabase utiliza PostgreSQL. Primero comprobamos si ya hay
-            # duplicados antiguos antes de crear la restricción única.
-            cursor.execute("""
-                SELECT fecha, hora, COUNT(*) AS cantidad
-                FROM public.citas
-                GROUP BY fecha, hora
-                HAVING COUNT(*) > 1
-                LIMIT 1
-            """)
-            duplicado_existente = cursor.fetchone()
-
-            if duplicado_existente:
-                raise RuntimeError(
-                    "Hay citas duplicadas en Supabase para la fecha "
-                    f"{duplicado_existente[0]} y la hora "
-                    f"{duplicado_existente[1]}. Hay que resolver ese "
-                    "duplicado antes de activar la protección automática."
-                )
-
-            # Impide duplicados incluso con dos clientes confirmando a la vez.
-            cursor.execute("""
-                CREATE UNIQUE INDEX IF NOT EXISTS uq_citas_fecha_hora
-                ON public.citas (fecha, hora);
-            """)
-
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS public.productos (
-                    id SERIAL PRIMARY KEY,
-                    nombre VARCHAR(150) NOT NULL,
-                    precio NUMERIC(10,2) NOT NULL DEFAULT 0,
-                    activo BOOLEAN NOT NULL DEFAULT TRUE
-                );
-            """)
-
-            # Esta tabla guarda el hash del PIN, nunca el PIN en texto plano.
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS public.seguridad (
-                    id SMALLINT PRIMARY KEY CHECK (id = 1),
-                    salt VARCHAR(64) NOT NULL,
-                    pin_hash VARCHAR(128) NOT NULL,
-                    actualizado TIMESTAMPTZ NOT NULL DEFAULT NOW()
-                );
-            """)
-
-            cursor.execute("""
-                INSERT INTO public.servicios
-                    (nombre, precio, activo)
-                VALUES
-                    ('Corte de caballero', 12, TRUE),
-                    ('Corte infantil', 9, TRUE),
-                    ('Arreglo de barba', 7, TRUE),
-                    ('Corte + barba', 17, TRUE)
-                ON CONFLICT (nombre) DO NOTHING;
-            """)
-
-            valores_iniciales = {
-                "nombre": "PELUQUERÍA",
-                "eslogan": "TU ESTILO, NUESTRA PASIÓN",
-                "descripcion": "Cuidamos cada detalle para que salgas con tu mejor imagen.",
-                "direccion": "",
-                "telefono": "",
-                "whatsapp": "",
-                "horario": "Lunes a viernes: 09:00 - 14:00 y 16:00 - 20:00",
-                "logo": "",
-                "foto_portada": "https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=1800&q=85",
-                "galeria": "",
-                "sobre_nosotros": "Somos una peluquería dedicada al cuidado de tu imagen. Nuestro objetivo es ofrecerte un servicio profesional y personalizado."
-            }
-
-            for clave, valor in valores_iniciales.items():
-                cursor.execute("""
-                    INSERT INTO public.configuracion_web (clave, valor)
-                    VALUES (%s, %s)
-                    ON CONFLICT (clave) DO NOTHING;
-                """, (clave, valor))
-
-            # Solo se establece el PIN inicial si todavía no existe.
-            # Si OWNER_PIN está definido en Streamlit Secrets se utiliza ese valor.
-            pin_inicial = str(st.secrets.get("OWNER_PIN", "1234")).strip()
-            cursor.execute("""
-                SELECT id
-                FROM public.seguridad
-                WHERE id = 1
-            """)
-            existe_pin = cursor.fetchone()
-
-            if not existe_pin:
-                salt = secrets.token_bytes(16)
-                pin_hash = hashlib.pbkdf2_hmac(
-                    "sha256",
-                    pin_inicial.encode("utf-8"),
-                    salt,
-                    600_000
-                )
+        try:
+            with conexion.cursor() as cursor:
 
                 cursor.execute("""
-                    INSERT INTO public.seguridad
-                        (id, salt, pin_hash, actualizado)
-                    VALUES (1, %s, %s, NOW())
-                    ON CONFLICT (id) DO NOTHING
-                """, (salt.hex(), pin_hash.hex()))
+                    CREATE TABLE IF NOT EXISTS public.servicios (
+                        id SERIAL PRIMARY KEY,
+                        nombre VARCHAR(150) NOT NULL UNIQUE,
+                        precio NUMERIC(10,2) NOT NULL DEFAULT 0,
+                        activo BOOLEAN NOT NULL DEFAULT TRUE
+                    );
+                """)
 
-        conexion.commit()
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS public.configuracion_web (
+                        clave VARCHAR(100) PRIMARY KEY,
+                        valor TEXT
+                    );
+                """)
 
-    except Exception:
-        conexion.rollback()
-        raise
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS public.citas (
+                        id SERIAL PRIMARY KEY,
+                        cliente VARCHAR(150) NOT NULL,
+                        telefono VARCHAR(50) NOT NULL,
+                        servicio VARCHAR(150) NOT NULL,
+                        precio NUMERIC(10,2) NOT NULL DEFAULT 0,
+                        fecha DATE NOT NULL,
+                        hora TIME NOT NULL,
+                        pagada BOOLEAN NOT NULL DEFAULT FALSE
+                    );
+                """)
 
-    finally:
-        conexion.close()
+                # Supabase utiliza PostgreSQL. Primero comprobamos si ya hay
+                # duplicados antiguos antes de crear la restricción única.
+                cursor.execute("""
+                    SELECT fecha, hora, COUNT(*) AS cantidad
+                    FROM public.citas
+                    GROUP BY fecha, hora
+                    HAVING COUNT(*) > 1
+                    LIMIT 1
+                """)
+                duplicado_existente = cursor.fetchone()
+
+                if duplicado_existente:
+                    raise RuntimeError(
+                        "Hay citas duplicadas en Supabase para la fecha "
+                        f"{duplicado_existente[0]} y la hora "
+                        f"{duplicado_existente[1]}. Hay que resolver ese "
+                        "duplicado antes de activar la protección automática."
+                    )
+
+                # Impide duplicados incluso con dos clientes confirmando a la vez.
+                cursor.execute("""
+                    CREATE UNIQUE INDEX IF NOT EXISTS uq_citas_fecha_hora
+                    ON public.citas (fecha, hora);
+                """)
+
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS public.productos (
+                        id SERIAL PRIMARY KEY,
+                        nombre VARCHAR(150) NOT NULL,
+                        precio NUMERIC(10,2) NOT NULL DEFAULT 0,
+                        activo BOOLEAN NOT NULL DEFAULT TRUE
+                    );
+                """)
+
+                # Esta tabla guarda el hash del PIN, nunca el PIN en texto plano.
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS public.seguridad (
+                        id SMALLINT PRIMARY KEY CHECK (id = 1),
+                        salt VARCHAR(64) NOT NULL,
+                        pin_hash VARCHAR(128) NOT NULL,
+                        actualizado TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    );
+                """)
+
+                cursor.execute("""
+                    INSERT INTO public.servicios
+                        (nombre, precio, activo)
+                    VALUES
+                        ('Corte de caballero', 12, TRUE),
+                        ('Corte infantil', 9, TRUE),
+                        ('Arreglo de barba', 7, TRUE),
+                        ('Corte + barba', 17, TRUE)
+                    ON CONFLICT (nombre) DO NOTHING;
+                """)
+
+                valores_iniciales = {
+                    "nombre": "PELUQUERÍA",
+                    "eslogan": "TU ESTILO, NUESTRA PASIÓN",
+                    "descripcion": "Cuidamos cada detalle para que salgas con tu mejor imagen.",
+                    "direccion": "",
+                    "telefono": "",
+                    "whatsapp": "",
+                    "horario": "Lunes a viernes: 09:00 - 14:00 y 16:00 - 20:00",
+                    "logo": "",
+                    "foto_portada": "https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=1800&q=85",
+                    "galeria": "",
+                    "sobre_nosotros": "Somos una peluquería dedicada al cuidado de tu imagen. Nuestro objetivo es ofrecerte un servicio profesional y personalizado."
+                }
+
+                for clave, valor in valores_iniciales.items():
+                    cursor.execute("""
+                        INSERT INTO public.configuracion_web (clave, valor)
+                        VALUES (%s, %s)
+                        ON CONFLICT (clave) DO NOTHING;
+                    """, (clave, valor))
+
+                # Solo se establece el PIN inicial si todavía no existe.
+                # Si OWNER_PIN está definido en Streamlit Secrets se utiliza ese valor.
+                pin_inicial = str(st.secrets.get("OWNER_PIN", "1234")).strip()
+                cursor.execute("""
+                    SELECT id
+                    FROM public.seguridad
+                    WHERE id = 1
+                """)
+                existe_pin = cursor.fetchone()
+
+                if not existe_pin:
+                    salt = secrets.token_bytes(16)
+                    pin_hash = hashlib.pbkdf2_hmac(
+                        "sha256",
+                        pin_inicial.encode("utf-8"),
+                        salt,
+                        600_000
+                    )
+
+                    cursor.execute("""
+                        INSERT INTO public.seguridad
+                            (id, salt, pin_hash, actualizado)
+                        VALUES (1, %s, %s, NOW())
+                        ON CONFLICT (id) DO NOTHING
+                    """, (salt.hex(), pin_hash.hex()))
+
+            conexion.commit()
+
+        except Exception:
+            conexion.rollback()
+            raise
+
+
 
 
 # ============================================================
 # CONFIGURACIÓN DE LA PELUQUERÍA
 # ============================================================
 
+@st.cache_data(ttl=30, show_spinner=False)
 def obtener_configuracion():
 
     filas = consultar("""
@@ -356,6 +375,7 @@ def guardar_configuracion(clave, valor):
         ON CONFLICT (clave)
         DO UPDATE SET valor = EXCLUDED.valor
     """, (clave, str(valor)))
+    obtener_configuracion.clear()
 
 
 # ============================================================
@@ -465,27 +485,26 @@ def horarios_disponibles(fecha_seleccionada):
 
 def reservar_cita(cliente, telefono, servicio, precio, fecha_reserva, hora_reserva):
     """Guarda una cita sin permitir duplicados en Supabase/PostgreSQL."""
-    conexion = conectar_db()
-    try:
-        with conexion.cursor(cursor_factory=RealDictCursor) as cursor:
-            cursor.execute("""
-                INSERT INTO public.citas
-                    (cliente, telefono, servicio, precio, fecha, hora, pagada)
-                VALUES (%s, %s, %s, %s, %s, %s, FALSE)
-                ON CONFLICT (fecha, hora) DO NOTHING
-                RETURNING id
-            """, (
-                cliente, telefono, servicio, precio,
-                fecha_reserva, hora_reserva
-            ))
-            guardada = cursor.fetchone()
-        conexion.commit()
-        return guardada is not None
-    except Exception:
-        conexion.rollback()
-        raise
-    finally:
-        conexion.close()
+    with conectar_db() as conexion:
+        try:
+            with conexion.cursor(cursor_factory=RealDictCursor) as cursor:
+                cursor.execute("""
+                    INSERT INTO public.citas
+                        (cliente, telefono, servicio, precio, fecha, hora, pagada)
+                    VALUES (%s, %s, %s, %s, %s, %s, FALSE)
+                    ON CONFLICT (fecha, hora) DO NOTHING
+                    RETURNING id
+                """, (
+                    cliente, telefono, servicio, precio,
+                    fecha_reserva, hora_reserva
+                ))
+                guardada = cursor.fetchone()
+            conexion.commit()
+            return guardada is not None
+        except Exception:
+            conexion.rollback()
+            raise
+
 
 
 # ============================================================
@@ -1422,8 +1441,12 @@ def panel_web():
             "logo": logo
         }
 
-        for clave, valor in valores.items():
-            guardar_configuracion(clave, valor)
+        ejecutar("""
+            INSERT INTO public.configuracion_web (clave, valor)
+            SELECT * FROM unnest(%s::text[], %s::text[])
+            ON CONFLICT (clave) DO UPDATE SET valor = EXCLUDED.valor
+        """, (list(valores), list(valores.values())))
+        obtener_configuracion.clear()
 
         st.success("Configuración guardada correctamente.")
         st.rerun()
