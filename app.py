@@ -84,6 +84,9 @@ h1,h2,h3,h4 {color:var(--champagne-light)!important;font-family:system-ui,sans-s
 .stApp [data-testid="stTextInput"] [data-baseweb="input"] {background:#303b49!important;border-color:#687687!important;}
 .stApp [data-testid="stTextInput"] input {background:#303b49!important;color:#ffffff!important;caret-color:#ffffff;font-size:16px!important;}
 .stApp [data-testid="stTextInput"] input::placeholder {color:#c6ced8!important;opacity:1;}
+[class*="st-key-empleados_"] button {min-height:100px;font-size:19px;}
+[class*="st-key-empleados_"] [data-testid="stHorizontalBlock"] {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+[class*="st-key-empleados_"] [data-testid="stColumn"] {width:100%!important;min-width:0!important;}
 </style>
 """, unsafe_allow_html=True)
 
@@ -265,29 +268,11 @@ def inicializar_base_datos():
                     );
                 """)
 
-                # Supabase utiliza PostgreSQL. Primero comprobamos si ya hay
-                # duplicados antiguos antes de crear la restricción única.
                 cursor.execute("""
-                    SELECT fecha, hora, COUNT(*) AS cantidad
-                    FROM public.citas
-                    GROUP BY fecha, hora
-                    HAVING COUNT(*) > 1
-                    LIMIT 1
-                """)
-                duplicado_existente = cursor.fetchone()
-
-                if duplicado_existente:
-                    raise RuntimeError(
-                        "Hay citas duplicadas en Supabase para la fecha "
-                        f"{duplicado_existente[0]} y la hora "
-                        f"{duplicado_existente[1]}. Hay que resolver ese "
-                        "duplicado antes de activar la protección automática."
-                    )
-
-                # Impide duplicados incluso con dos clientes confirmando a la vez.
-                cursor.execute("""
-                    CREATE UNIQUE INDEX IF NOT EXISTS uq_citas_fecha_hora
-                    ON public.citas (fecha, hora);
+                    ALTER TABLE public.citas ADD COLUMN IF NOT EXISTS empleado TEXT NOT NULL DEFAULT 'Edu';
+                    CREATE UNIQUE INDEX IF NOT EXISTS uq_citas_empleado_fecha_hora
+                    ON public.citas (empleado, fecha, hora);
+                    DROP INDEX IF EXISTS public.uq_citas_fecha_hora;
                 """)
 
                 cursor.execute("""
@@ -476,21 +461,21 @@ def hora_texto(valor):
     return str(valor)[:5]
 
 
-def obtener_horas_ocupadas(fecha_seleccionada):
+def obtener_horas_ocupadas(fecha_seleccionada, empleado="Edu"):
 
     filas = consultar("""
         SELECT hora
         FROM public.citas
-        WHERE fecha = %s
-    """, (fecha_seleccionada,))
+        WHERE fecha = %s AND empleado = %s
+    """, (fecha_seleccionada, empleado))
 
     return [hora_texto(fila["hora"]) for fila in filas]
 
 
-def horarios_disponibles(fecha_seleccionada):
+def horarios_disponibles(fecha_seleccionada, empleado="Edu"):
 
     todos = generar_horarios()
-    ocupados = obtener_horas_ocupadas(fecha_seleccionada)
+    ocupados = obtener_horas_ocupadas(fecha_seleccionada, empleado)
 
     disponibles = [
         hora for hora in todos
@@ -512,20 +497,20 @@ def horarios_disponibles(fecha_seleccionada):
 # RESERVA ATÓMICA EN SUPABASE
 # ============================================================
 
-def reservar_cita(cliente, telefono, servicio, precio, fecha_reserva, hora_reserva):
+def reservar_cita(cliente, telefono, servicio, precio, fecha_reserva, hora_reserva, empleado):
     """Guarda una cita sin permitir duplicados en Supabase/PostgreSQL."""
     with conectar_db() as conexion:
         try:
             with conexion.cursor(cursor_factory=RealDictCursor) as cursor:
                 cursor.execute("""
                     INSERT INTO public.citas
-                        (cliente, telefono, servicio, precio, fecha, hora, pagada)
-                    VALUES (%s, %s, %s, %s, %s, %s, FALSE)
-                    ON CONFLICT (fecha, hora) DO NOTHING
+                        (cliente, telefono, servicio, precio, fecha, hora, pagada, empleado)
+                    VALUES (%s, %s, %s, %s, %s, %s, FALSE, %s)
+                    ON CONFLICT (empleado, fecha, hora) DO NOTHING
                     RETURNING id
                 """, (
                     cliente, telefono, servicio, precio,
-                    fecha_reserva, hora_reserva
+                    fecha_reserva, hora_reserva, empleado
                 ))
                 guardada = cursor.fetchone()
             conexion.commit()
@@ -645,9 +630,42 @@ def elegir_servicio_tactil(servicios, clave, seleccionado=None):
     return None
 
 
+EMPLEADOS = ("Edu", "Compañero Edu")
+
+def elegir_empleado(clave, actual=None):
+    with st.container(key="empleados_" + clave):
+        for col, nombre in zip(st.columns(2), EMPLEADOS):
+            with col:
+                if st.button("👤 " + nombre.upper(), key=f"{clave}_{nombre}", type="primary" if actual == nombre else "secondary", use_container_width=True):
+                    return nombre
+    return None
+
+def empleado_panel(clave):
+    estado = "empleado_" + clave
+    actual = st.session_state.get(estado)
+    elegido = elegir_empleado(clave, actual)
+    if elegido and elegido != actual:
+        st.session_state[estado] = elegido
+        st.session_state.pop("agenda_seleccion", None)
+        st.rerun()
+    if actual:
+        st.caption("Empleado seleccionado: " + actual)
+    else:
+        st.info("Selecciona un empleado para continuar.")
+    return actual
+
 def pagina_reservar():
     st.header("Reserva tu cita")
     r = st.session_state.setdefault("reserva_flujo", {"paso": 1})
+    if r["paso"] != 4:
+        st.subheader("Elige tu peluquero")
+        elegido = elegir_empleado("publico_empleado", r.get("empleado"))
+        if elegido and elegido != r.get("empleado"):
+            r.clear()
+            r.update(paso=1, empleado=elegido)
+            st.rerun()
+        if not r.get("empleado"):
+            return
     paso = r["paso"]
     hoy = datetime.now(ZoneInfo("Europe/Madrid")).date()
     if paso == 4:
@@ -693,7 +711,7 @@ def pagina_reservar():
             if fecha != r['fecha']: r.pop('hora',None)
             r['fecha'] = fecha
         fecha = max(hoy,r['fecha']); r['fecha'] = fecha
-        ocupadas = set(obtener_horas_ocupadas(fecha))
+        ocupadas = set(obtener_horas_ocupadas(fecha, r["empleado"]))
         ahora = datetime.now(ZoneInfo("Europe/Madrid"))
         st.caption("Verde: libre · Rojo: ocupado · Gris: pasado")
         with st.container(key="reserva_horas"):
@@ -724,8 +742,8 @@ def pagina_reservar():
         if (r['fecha'],r['hora']) <= (ahora.date(),ahora.strftime('%H:%M')) or r['hora'] not in generar_horarios():
             st.error("El horario ya no es válido. Vuelve atrás y selecciona otro.")
             return
-        if reservar_cita(cliente.strip(),telefono.strip(),servicio['nombre'],servicio['precio'],r['fecha'],r['hora']):
-            r['resumen'] = f"{cliente} · {servicio['nombre']} · {r['fecha']:%d/%m/%Y} · {r['hora']} · {euros(servicio['precio'])}"
+        if reservar_cita(cliente.strip(),telefono.strip(),servicio['nombre'],servicio['precio'],r['fecha'],r['hora'],r['empleado']):
+            r['resumen'] = f"{r['empleado']} · {cliente} · {servicio['nombre']} · {r['fecha']:%d/%m/%Y} · {r['hora']} · {euros(servicio['precio'])}"
             r['paso'] = 4
             st.rerun()
         else:
@@ -896,11 +914,13 @@ def pagina_propietario():
 
 def panel_citas():
     st.subheader("Agenda diaria")
+    empleado = empleado_panel("citas")
+    if not empleado: return
     fecha = st.date_input("Selecciona el día", value=date.today(), key="fecha_citas_admin")
     citas = consultar("""
         SELECT id, cliente, telefono, servicio, precio, fecha, hora, pagada
-        FROM public.citas WHERE fecha = %s ORDER BY hora
-    """, (fecha,))
+        FROM public.citas WHERE fecha = %s AND empleado = %s ORDER BY hora
+    """, (fecha, empleado))
     por_hora = {hora_texto(c['hora']): c for c in citas}
     cobrado = sum((c['precio'] for c in citas if c['pagada']), Decimal('0'))
     pendiente = sum((c['precio'] for c in citas if not c['pagada']), Decimal('0'))
@@ -948,7 +968,7 @@ def panel_citas():
             if cita['pagada']:
                 st.success('CITA COBRADA')
             elif st.button('COBRAR CITA', key=f'agenda_cobrar_{cita["id"]}', type='primary', use_container_width=True):
-                ejecutar('UPDATE public.citas SET pagada = TRUE WHERE id = %s AND pagada = FALSE', (cita['id'],))
+                ejecutar('UPDATE public.citas SET pagada = TRUE WHERE id = %s AND empleado = %s AND pagada = FALSE', (cita['id'], empleado))
                 st.session_state.agenda_mensaje = True
                 st.rerun()
         elif hora in generar_horarios():
@@ -957,7 +977,7 @@ def panel_citas():
                 st.warning('No hay servicios activos.')
                 return
             opciones = {s['id']: s for s in servicios}
-            clave = f"agenda_servicio_{fecha}_{hora}"
+            clave = f"agenda_servicio_{empleado}_{fecha}_{hora}"
             sid = elegir_servicio_tactil(servicios, "admin", st.session_state.get(clave))
             if sid is not None:
                 st.session_state[clave] = sid
@@ -967,7 +987,7 @@ def panel_citas():
                 st.info("Selecciona un servicio para continuar.")
                 return
             st.caption(f"{opciones[sid]['nombre']} · {euros(opciones[sid]['precio'])}")
-            with st.form(f'agenda_alta_{fecha}_{hora}'):
+            with st.form(f'agenda_alta_{empleado}_{fecha}_{hora}'):
                 cliente = st.text_input('Nombre del cliente')
                 telefono = st.text_input('Teléfono')
                 guardar = st.form_submit_button('REGISTRAR CITA', use_container_width=True)
@@ -976,7 +996,7 @@ def panel_citas():
                     st.error('Introduce nombre y teléfono.')
                 else:
                     servicio = opciones[sid]
-                    if reservar_cita(cliente.strip(), telefono.strip(), servicio['nombre'], servicio['precio'], fecha, hora):
+                    if reservar_cita(cliente.strip(), telefono.strip(), servicio['nombre'], servicio['precio'], fecha, hora, empleado):
                         st.session_state.agenda_mensaje = True
                         st.rerun()
                     else:
@@ -993,14 +1013,16 @@ def panel_citas():
 def panel_caja():
 
     st.subheader("Caja y facturación")
+    empleado = empleado_panel("caja")
+    if not empleado: return
 
     hoy = date.today()
 
     citas_hoy = consultar("""
         SELECT precio, pagada
         FROM public.citas
-        WHERE fecha = %s
-    """, (hoy,))
+        WHERE fecha = %s AND empleado = %s
+    """, (hoy, empleado))
 
     cobrado_hoy = sum(
         (Decimal(str(c["precio"])) for c in citas_hoy if c["pagada"]),
@@ -1052,9 +1074,9 @@ def panel_caja():
         SELECT id, cliente, telefono, servicio, precio,
                fecha, hora, pagada
         FROM public.citas
-        WHERE fecha >= %s AND fecha < %s
+        WHERE fecha >= %s AND fecha < %s AND empleado = %s
         ORDER BY fecha DESC, hora DESC
-    """, (primer_dia, primer_dia_siguiente))
+    """, (primer_dia, primer_dia_siguiente, empleado))
 
     cobrado_mes = sum(
         (Decimal(str(c["precio"])) for c in citas_mes if c["pagada"]),
@@ -1110,8 +1132,8 @@ def panel_caja():
                         ejecutar("""
                             UPDATE public.citas
                             SET pagada = TRUE
-                            WHERE id = %s
-                        """, (cita["id"],))
+                            WHERE id = %s AND empleado = %s AND pagada = FALSE
+                        """, (cita["id"], empleado))
 
                         st.rerun()
 
