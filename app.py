@@ -713,14 +713,18 @@ def pagina_reservar():
         fecha = max(hoy,r['fecha']); r['fecha'] = fecha
         ocupadas = set(obtener_horas_ocupadas(fecha, r["empleado"]))
         ahora = datetime.now(ZoneInfo("Europe/Madrid"))
-        st.caption("Verde: libre · Rojo: ocupado · Gris: pasado")
+        st.caption("Verde: libre · Rojo: reservado")
+        futuras = [h for h in generar_horarios() if (fecha,h) > (ahora.date(),ahora.strftime("%H:%M"))]
+        if not futuras:
+            st.info("No quedan horarios para este día. Selecciona otra fecha.")
         with st.container(key="reserva_horas"):
             for titulo in ('Mañana','Tarde'):
+                horas = [h for h in futuras if (h < '15:00') == (titulo == 'Mañana')]
+                if not horas: continue
                 st.markdown(f"### {titulo}")
-                horas = [h for h in generar_horarios() if (h < '15:00') == (titulo == 'Mañana')]
                 for i in range(0,len(horas),3):
                     for col,h in zip(st.columns(3),horas[i:i+3]):
-                        estado = 'ocupada' if h in ocupadas else 'pasada' if (fecha,h) <= (ahora.date(),ahora.strftime('%H:%M')) else 'libre'
+                        estado = 'ocupada' if h in ocupadas else 'libre'
                         with col:
                             if st.button(h + (' · Ocupada' if estado=='ocupada' else ''), key=f"r_{estado}_{h}", disabled=estado!='libre', type="primary" if r.get('hora')==h else "secondary", use_container_width=True):
                                 r.update(hora=h,paso=3)
@@ -930,7 +934,7 @@ def panel_citas():
     c3.metric("Pendiente", euros(pendiente))
     if st.session_state.pop('agenda_mensaje', None):
         st.success("Operación realizada correctamente.")
-    st.caption("🟩 Libre · 🟥 Reservada · 🟨 Pendiente de cobro · 🟦 Cobrada")
+    st.caption("🟩 Libre · 🟥 Reservada · 🟦 Cobrada")
     ahora = datetime.now(ZoneInfo('Europe/Madrid'))
     def estado(hora):
         cita = por_hora.get(hora)
@@ -942,9 +946,16 @@ def panel_citas():
             return 'pendiente', 'Pendiente'
         return 'reservada', 'Reservada'
     seleccion = st.session_state.get('agenda_seleccion')
-    horarios = sorted(set(generar_horarios()) | set(por_hora))
+    horarios = [h for h in sorted(set(generar_horarios()) | set(por_hora)) if (fecha,h) > (ahora.date(),ahora.strftime("%H:%M"))]
+    if seleccion and (seleccion[0] != fecha or seleccion[1] not in horarios):
+        st.session_state.pop("agenda_seleccion", None)
+        seleccion = None
+    if not horarios:
+        st.info("No quedan horarios para este día. Consulta Caja para gestionar citas anteriores.")
+        return
     with st.container(key='agenda_visual'):
         for titulo, horas in [('Mañana', [h for h in horarios if h < '15:00']), ('Tarde', [h for h in horarios if h >= '15:00'])]:
+            if not horas: continue
             st.markdown(f'### {titulo}')
             for i in range(0, len(horas), 3):
                 for col, hora in zip(st.columns(3), horas[i:i+3]):
@@ -992,6 +1003,10 @@ def panel_citas():
                 telefono = st.text_input('Teléfono')
                 guardar = st.form_submit_button('REGISTRAR CITA', use_container_width=True)
             if guardar:
+                ahora_alta = datetime.now(ZoneInfo("Europe/Madrid"))
+                if (fecha, hora) <= (ahora_alta.date(), ahora_alta.strftime("%H:%M")):
+                    st.error("Este horario ya ha pasado.")
+                    return
                 if not cliente.strip() or not telefono.strip():
                     st.error('Introduce nombre y teléfono.')
                 else:
