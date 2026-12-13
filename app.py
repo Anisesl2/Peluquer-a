@@ -620,6 +620,35 @@ peer.on('connection',c=>{
 });
 """
     receiver="""
+const full=document.createElement('button');
+full.textContent='⛶ Pantalla completa';full.disabled=true;
+btn.after(full);
+const pop=document.createElement('button');
+pop.textContent='Abrir en otra pestaña';pop.hidden=true;full.after(pop);
+pop.onclick=()=>{
+ const link=document.createElement('a');
+ const url=URL.createObjectURL(new Blob([standalone],{type:'text/html;charset=utf-8'}));
+ link.href=url;link.target='_blank';link.rel='noopener noreferrer';
+ link.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
+};
+function fallback(){
+ pop.hidden=false;
+ msg('El navegador limita la pantalla completa aquí. Abre otra pestaña y pulsa Pantalla completa.');
+}
+full.onclick=async()=>{
+ if(!v.srcObject)return;
+ try{
+  if(v.requestFullscreen)await v.requestFullscreen();
+  else if(v.webkitEnterFullscreen)v.webkitEnterFullscreen();
+  else if(v.webkitRequestFullscreen)await v.webkitRequestFullscreen();
+  else fallback();
+ }catch{
+  try{if(v.webkitEnterFullscreen)v.webkitEnterFullscreen();else fallback()}catch{fallback()}
+ }
+};
+v.addEventListener('fullscreenerror',fallback);
+
+
 let conn, expected, active, timer, watchdog;
 btn.textContent='Activar sonido';
 btn.onclick=async()=>{v.muted=false;try{await v.play();btn.hidden=true}catch{msg('Pulsa reproducir en el vídeo.')}};
@@ -627,7 +656,7 @@ function retry(){
  clearTimeout(watchdog);clearTimeout(timer);
  const old=conn,call=active;conn=null;active=null;expected=null;
  if(old)old.close();if(call)call.close();
- v.srcObject=null;btn.disabled=true;btn.hidden=false;
+ v.srcObject=null;btn.disabled=true;btn.hidden=false;full.disabled=true;pop.hidden=true;
  if(Date.now()>Number(cfg.ticket.split('-')[0])*1000){msg('Vuelve a entrar con tu clave.');return}
  msg('Esperando la emisión… Si no conecta, comprueba la red o vuelve a entrar.');
  timer=setTimeout(join,5000);
@@ -656,13 +685,15 @@ peer.on('call',call=>{
  call.on('stream',s=>{
  if(active!==call)return;
  clearTimeout(watchdog);v.srcObject=s;v.muted=true;v.play().catch(()=>{});
- msg('En directo · Pulsa Activar sonido para escuchar');btn.disabled=false;
+ msg('En directo · Pulsa Activar sonido para escuchar');btn.disabled=false;full.disabled=false;
  });
  call.on('close',()=>{if(active===call)retry()});
  call.on('error',()=>{if(active===call)retry()});
  call.answer();
 });
 """
+    if not host:
+        common=common.replace("const cfg=CONFIGDATA", "const standalone='<!doctype html>'+document.documentElement.outerHTML;const cfg=CONFIGDATA").replace("</style>", "video:fullscreen{width:100vw;height:100vh;max-height:none;object-fit:contain;background:black}video:-webkit-full-screen{width:100vw;height:100vh;max-height:none} @media(max-width:480px){button{padding:12px 9px;margin:3px;font-size:15px}video{height:46vh}}</style>")
     return (common.replace("CONFIGDATA",cfg).replace("PEERID","cfg.id" if host else "random()")+(sender if host else receiver)+"</script></html>")
 
 
