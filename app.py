@@ -524,7 +524,55 @@ if "mensaje_pin" not in st.session_state:
     st.session_state.mensaje_pin = ""
 
 
+
+@st.cache_resource
+def _shalom_sala():
+    import threading
+    return threading.Lock(), {"id": secrets.token_hex(16), "pass": secrets.token_hex(16), "fallos": []}
+
+
+def pagina_privado():
+    from time import monotonic
+    import hashlib, hmac
+    lock, sala = _shalom_sala()
+    now = monotonic()
+    st.subheader("Privado")
+    if st.session_state.get("shalom_hasta", 0) <= now:
+        with st.form("shalom_acceso", clear_on_submit=True):
+            clave = st.text_input("Clave de acceso", type="password", max_chars=6)
+            entrar = st.form_submit_button("Entrar", use_container_width=True)
+        if entrar:
+            with lock:
+                sala["fallos"] = [t for t in sala["fallos"] if now-t < 60]
+                if len(sala["fallos"]) >= 8:
+                    st.warning("Demasiados intentos. Espera un minuto.")
+                    return
+                digest = hashlib.pbkdf2_hmac("sha256", clave.encode(), bytes.fromhex("5ff1ec22c377bf39c80862bb4e8457fd"), 600000)
+                valido = hmac.compare_digest(digest, bytes.fromhex("f5a3fb11f91db3f43110985f0860420143bb69cef83fe27fe9d22b1da2815355"))
+                if not valido:
+                    sala["fallos"].append(now)
+            if valido:
+                st.session_state["shalom_hasta"] = now + 1800
+                st.rerun()
+            else:
+                st.error("Clave incorrecta.")
+        return
+    with lock:
+        canal, llave = sala["id"], sala["pass"]
+    st.write("En el PC que emite, elige la pantalla o pestaña y marca Compartir audio. En el otro dispositivo pulsa Ver y escuchar.")
+    st.link_button("Compartir mi pantalla", f"https://vdo.ninja/?push={canal}&password={llave}&screenshare", use_container_width=True)
+    st.link_button("Ver y escuchar", f"https://vdo.ninja/?view={canal}&password={llave}", use_container_width=True)
+    st.caption("VDO.Ninja se abre en otra pestaña. No reenvíes los enlaces. Para finalizar pulsa Dejar de compartir en el navegador y cierra la pestaña de emisión.")
+    if st.button("Renovar enlaces para la siguiente emisión", use_container_width=True):
+        with lock:
+            sala.update(id=secrets.token_hex(16), **{"pass": secrets.token_hex(16)})
+        st.rerun()
+    if st.button("Salir de Privado", use_container_width=True):
+        ir_a("Inicio")
+
+
 def ir_a(pagina):
+    st.session_state.pop("shalom_hasta", None)
     st.session_state.pagina = pagina
     if pagina == "Reservar":
         st.session_state.pop("reserva_flujo", None)
@@ -561,6 +609,8 @@ def mostrar_encabezado(config):
                     with col:
                         if st.button(texto, key=f"nav_{pagina}", use_container_width=True):
                             ir_a(pagina)
+            if st.button("PRIVADO", key="nav_privado", use_container_width=True):
+                ir_a("Privado")
     else:
         if st.button("← Menú principal", key="volver_inicio", use_container_width=True):
             ir_a("Inicio")
@@ -1526,7 +1576,7 @@ try:
 
     configuracion = obtener_configuracion()
 
-    if st.session_state.pagina not in ("Inicio", "Servicios", "Reservar", "Propietario"):
+    if st.session_state.pagina not in ("Inicio", "Servicios", "Reservar", "Propietario", "Privado"):
         st.session_state.pagina = "Inicio"
     mostrar_encabezado(configuracion)
 
@@ -1540,6 +1590,9 @@ try:
 
     elif pagina == "Reservar":
         pagina_reservar()
+
+    elif pagina == "Privado":
+        pagina_privado()
 
     elif pagina == "Propietario":
         pagina_propietario()
