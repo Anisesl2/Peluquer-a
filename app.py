@@ -621,34 +621,26 @@ peer.on('connection',c=>{
 """
     receiver="""
 const full=document.createElement('button');
-full.textContent='⛶ Pantalla completa';full.disabled=true;
+full.textContent='Pantalla completa';full.disabled=true;
 btn.after(full);
-const pop=document.createElement('button');
-pop.textContent='Abrir en otra pestaña';pop.hidden=true;full.after(pop);
-pop.onclick=()=>{
- const link=document.createElement('a');
- const url=URL.createObjectURL(new Blob([standalone],{type:'text/html;charset=utf-8'}));
- link.href=url;link.target='_blank';link.rel='noopener noreferrer';
- link.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
-};
+const nativeOK=document.fullscreenEnabled===true||document.webkitFullscreenEnabled===true;
+full.hidden=!nativeOK&&!v.webkitEnterFullscreen;
 function fallback(){
- pop.hidden=false;
- msg('El navegador limita la pantalla completa aquí. Abre otra pestaña y pulsa Pantalla completa.');
+ full.hidden=true;document.body.classList.remove('playing');
+ msg('Pulsa Ampliar vídeo sobre el reproductor para ocupar la ventana.');
 }
 full.onclick=async()=>{
  if(!v.srcObject)return;
  try{
-  if(v.requestFullscreen)await v.requestFullscreen();
+  if(v.webkitEnterFullscreen&&/iPhone|iPad|iPod/.test(navigator.userAgent||''))v.webkitEnterFullscreen();
+  else if(document.fullscreenEnabled&&v.requestFullscreen)await v.requestFullscreen();
   else if(v.webkitEnterFullscreen)v.webkitEnterFullscreen();
   else if(v.webkitRequestFullscreen)await v.webkitRequestFullscreen();
   else fallback();
- }catch{
-  try{if(v.webkitEnterFullscreen)v.webkitEnterFullscreen();else fallback()}catch{fallback()}
- }
+ }catch{fallback()}
 };
 v.addEventListener('fullscreenerror',fallback);
-
-
+v.addEventListener('volumechange',()=>{btn.hidden=!v.muted&&v.volume>0});
 let conn, expected, active, timer, watchdog;
 btn.textContent='Activar sonido';
 btn.onclick=async()=>{v.muted=false;try{await v.play();btn.hidden=true}catch{msg('Pulsa reproducir en el vídeo.')}};
@@ -656,7 +648,7 @@ function retry(){
  clearTimeout(watchdog);clearTimeout(timer);
  const old=conn,call=active;conn=null;active=null;expected=null;
  if(old)old.close();if(call)call.close();
- v.srcObject=null;btn.disabled=true;btn.hidden=false;full.disabled=true;pop.hidden=true;
+ document.body.classList.remove('playing');v.srcObject=null;btn.disabled=true;btn.hidden=false;full.disabled=true;
  if(Date.now()>Number(cfg.ticket.split('-')[0])*1000){msg('Vuelve a entrar con tu clave.');return}
  msg('Esperando la emisión… Si no conecta, comprueba la red o vuelve a entrar.');
  timer=setTimeout(join,5000);
@@ -684,7 +676,7 @@ peer.on('call',call=>{
  active=call;expected=null;
  call.on('stream',s=>{
  if(active!==call)return;
- clearTimeout(watchdog);v.srcObject=s;v.muted=true;v.play().catch(()=>{});
+ document.body.classList.add('playing');clearTimeout(watchdog);v.srcObject=s;v.muted=true;v.play().catch(()=>{});
  msg('En directo · Pulsa Activar sonido para escuchar');btn.disabled=false;full.disabled=false;
  });
  call.on('close',()=>{if(active===call)retry()});
@@ -693,7 +685,18 @@ peer.on('call',call=>{
 });
 """
     if not host:
-        common=common.replace("const cfg=CONFIGDATA", "const standalone='<!doctype html>'+document.documentElement.outerHTML;const cfg=CONFIGDATA").replace("</style>", "video:fullscreen{width:100vw;height:100vh;max-height:none;object-fit:contain;background:black}video:-webkit-full-screen{width:100vw;height:100vh;max-height:none} @media(max-width:480px){button{padding:12px 9px;margin:3px;font-size:15px}video{height:46vh}}</style>")
+        common=common.replace("</style>", """
+html,body{height:100%;margin:0;padding:0;overflow:hidden;background:black}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center}
+b,br{display:none}
+p{position:absolute;top:0;z-index:2;background:#111b;padding:5px;border-radius:6px;pointer-events:none}
+video{display:block;width:100%;height:100%;max-height:none;min-height:0;flex:1;object-fit:contain}
+video:fullscreen{width:100vw;height:100vh;max-height:none;object-fit:contain;background:black}
+video:-webkit-full-screen{width:100vw;height:100vh;max-height:none}
+button{margin:3px;padding:10px 12px;font-size:15px}
+#tools{display:flex;justify-content:center;flex-wrap:wrap}
+body.playing p{display:none}
+</style>""").replace('<button id="action"', '<div id="tools"><button id="action"').replace('Esperando…</button>', 'Esperando…</button></div>')
     return (common.replace("CONFIGDATA",cfg).replace("PEERID","cfg.id" if host else "random()")+(sender if host else receiver)+"</script></html>")
 
 
@@ -738,7 +741,33 @@ def pagina_privado():
             st.download_button("Descargar emisor privado",html_live.encode(),"SHALOM_emisor.html","text/html")
     else:
         st.caption("Solo visualización · La imagen aparecerá cuando empiece la emisión.")
-    components.html(html_live,height=455,scrolling=True)
+    if host:
+        components.html(html_live,height=455,scrolling=True)
+    else:
+        with st.container(key="shalom_cine"):
+            st.markdown("""
+<style>
+.st-key-shalom_cine{gap:0!important}
+#shalom_zoom summary{display:block;cursor:pointer;background:#111;color:#fff;text-align:center;padding:11px;font:bold 16px system-ui;border:1px solid #777;border-radius:10px;list-style:none}
+#shalom_zoom summary::-webkit-details-marker{display:none}
+#shalom_zoom:not([open]) .reduce,#shalom_zoom[open] .expand{display:none}
+.st-key-shalom_cine:has(#shalom_zoom[open]){
+ position:fixed!important;inset:0!important;z-index:2147483646!important;
+ width:100%!important;max-width:none!important;height:100vh!important;height:100dvh!important;
+ padding:0!important;margin:0!important;background:black!important;overflow:hidden!important;
+}
+.st-key-shalom_cine:has(#shalom_zoom[open]) [data-testid="stElementContainer"]:has(iframe),
+.st-key-shalom_cine:has(#shalom_zoom[open]) iframe{
+ position:fixed!important;inset:0!important;width:100%!important;max-width:none!important;
+ height:100vh!important;height:100dvh!important;border:0!important;background:black;z-index:1!important;
+}
+.st-key-shalom_cine:has(#shalom_zoom[open]) [data-testid="stElementContainer"]:has(#shalom_zoom),
+#shalom_zoom[open]{position:fixed!important;top:max(5px,env(safe-area-inset-top))!important;right:max(6px,env(safe-area-inset-right))!important;width:auto!important;z-index:5!important}
+#shalom_zoom[open] summary{font-size:14px;padding:8px 12px;background:#111c}
+</style>
+<details id="shalom_zoom"><summary><span class="expand">⛶ Ampliar vídeo</span><span class="reduce">✕ Reducir</span></summary></details>
+""",unsafe_allow_html=True)
+            components.html(html_live,height=455,scrolling=False)
     if host and st.button("Cerrar sala y renovar acceso",use_container_width=True):
         with lock:
             sala["id"]=secrets.token_hex(16)
