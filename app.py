@@ -701,6 +701,7 @@ body.playing p{display:none}
 
 
 def pagina_privado():
+    st.markdown("<style>.stApp{filter:none!important}</style>", unsafe_allow_html=True)
     from time import monotonic
     import streamlit.components.v1 as components
     lock, sala = _shalom_sala()
