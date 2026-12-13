@@ -305,7 +305,7 @@ def inicializar_base_datos():
                     "direccion": "",
                     "telefono": "",
                     "whatsapp": "",
-                    "horario": "Lunes a viernes: 09:00 - 14:00 y 16:00 - 20:00",
+                    "horario": "Lunes a viernes: 09:00 - 14:00 y 16:00 - 20:00. Sábados: 09:00 - 15:00. Domingos cerrado.",
                     "logo": "",
                     "foto_portada": "https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=1800&q=85",
                     "galeria": "",
@@ -433,21 +433,13 @@ def obtener_productos(activos=False):
 # HORARIOS DE RESERVA
 # ============================================================
 
-def generar_horarios():
-
-    horarios = []
-
-    # Mañana: 09:00 a 14:00
-    for minutos in range(9 * 60, 14 * 60, 30):
-        hora = time(minutos // 60, minutos % 60)
-        horarios.append(hora.strftime("%H:%M"))
-
-    # Tarde: 16:00 a 20:00
-    for minutos in range(16 * 60, 20 * 60, 30):
-        hora = time(minutos // 60, minutos % 60)
-        horarios.append(hora.strftime("%H:%M"))
-
-    return horarios
+def generar_horarios(fecha):
+    dia = fecha.weekday()
+    if dia == 6:
+        return []
+    tramos = [(9, 15)] if dia == 5 else [(9, 14), (16, 20)]
+    return [f"{m // 60:02d}:{m % 60:02d}" for inicio, fin in tramos
+            for m in range(inicio * 60, fin * 60, 30)]
 
 
 def hora_texto(valor):
@@ -469,7 +461,7 @@ def obtener_horas_ocupadas(fecha_seleccionada, empleado="Edu"):
 
 def horarios_disponibles(fecha_seleccionada, empleado="Edu"):
 
-    todos = generar_horarios()
+    todos = generar_horarios(fecha_seleccionada)
     ocupados = obtener_horas_ocupadas(fecha_seleccionada, empleado)
 
     disponibles = [
@@ -494,6 +486,8 @@ def horarios_disponibles(fecha_seleccionada, empleado="Edu"):
 
 def reservar_cita(cliente, telefono, servicio, precio, fecha_reserva, hora_reserva, empleado):
     """Guarda una cita sin permitir duplicados en Supabase/PostgreSQL."""
+    if hora_reserva not in generar_horarios(fecha_reserva):
+        return False
     with conectar_db() as conexion:
         try:
             with conexion.cursor(cursor_factory=RealDictCursor) as cursor:
@@ -585,6 +579,8 @@ def mostrar_footer(config):
     <div class="footer">
         <strong>{nombre}</strong><br><br>
         Peluquería · Barbería<br>
+        Lunes a viernes · 09:00–14:00 y 16:00–20:00<br>
+        Sábados · 09:00–15:00 · Domingos cerrado<br>
         <span class="small-text">
         © {datetime.now().year} Todos los derechos reservados
         </span>
@@ -727,10 +723,14 @@ def pagina_reservar():
             if fecha != r['fecha']: r.pop('hora',None)
             r['fecha'] = fecha
         fecha = max(hoy,r['fecha']); r['fecha'] = fecha
+        if fecha.weekday() == 6:
+            r.pop('hora', None)
+            st.info("Los domingos cerramos. Elige otro día para tu cita.")
+            return
         ocupadas = set(obtener_horas_ocupadas(fecha, r["empleado"]))
         ahora = datetime.now(ZoneInfo("Europe/Madrid"))
-        st.caption("Verde: libre · Rojo: reservado")
-        futuras = [h for h in generar_horarios() if (fecha,h) > (ahora.date(),ahora.strftime("%H:%M"))]
+        st.caption("Sábados de 09:00 a 15:00 · Domingos cerrado")
+        futuras = [h for h in generar_horarios(fecha) if (fecha,h) > (ahora.date(),ahora.strftime("%H:%M"))]
         if not futuras:
             st.info("No quedan horarios para este día. Selecciona otra fecha.")
         with st.container(key="reserva_horas"):
@@ -759,7 +759,7 @@ def pagina_reservar():
             st.error("Introduce tus datos y acepta la política de privacidad.")
             return
         ahora = datetime.now(ZoneInfo("Europe/Madrid"))
-        if (r['fecha'],r['hora']) <= (ahora.date(),ahora.strftime('%H:%M')) or r['hora'] not in generar_horarios():
+        if (r['fecha'],r['hora']) <= (ahora.date(),ahora.strftime('%H:%M')) or r['hora'] not in generar_horarios(r['fecha']):
             st.error("El horario ya no es válido. Vuelve atrás y selecciona otro.")
             return
         if reservar_cita(cliente.strip(),telefono.strip(),servicio['nombre'],servicio['precio'],r['fecha'],r['hora'],r['empleado']):
@@ -962,10 +962,16 @@ def panel_citas():
             return 'pendiente', '◷ Pendiente'
         return 'reservada', '● Reservada'
     seleccion = st.session_state.get('agenda_seleccion')
-    horarios = [h for h in sorted(set(generar_horarios()) | set(por_hora)) if (fecha,h) > (ahora.date(),ahora.strftime("%H:%M"))]
+    horarios = [h for h in sorted(set(generar_horarios(fecha)) | set(por_hora)) if (fecha,h) > (ahora.date(),ahora.strftime("%H:%M"))]
     if seleccion and (seleccion[0] != fecha or seleccion[1] not in horarios):
         st.session_state.pop("agenda_seleccion", None)
         seleccion = None
+    if fecha.weekday() == 6:
+        st.info("Domingo cerrado. No se admiten nuevas citas.")
+        if not horarios:
+            return
+    elif fecha.weekday() == 5:
+        st.caption("Sábado · 09:00 a 15:00 · Última cita a las 14:30")
     if not horarios:
         st.info("No quedan horarios para este día. Consulta Caja para gestionar citas anteriores.")
         return
@@ -998,7 +1004,7 @@ def panel_citas():
                 ejecutar('UPDATE public.citas SET pagada = TRUE WHERE id = %s AND empleado = %s AND pagada = FALSE', (cita['id'], empleado))
                 st.session_state.agenda_mensaje = True
                 st.rerun()
-        elif hora in generar_horarios():
+        elif hora in generar_horarios(fecha):
             servicios = obtener_servicios(activos=True)
             if not servicios:
                 st.warning('No hay servicios activos.')
