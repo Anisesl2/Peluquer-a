@@ -528,68 +528,197 @@ if "mensaje_pin" not in st.session_state:
 @st.cache_resource
 def _shalom_sala():
     import threading
-    return threading.Lock(), {"id": secrets.token_hex(16), "pass": secrets.token_hex(16), "fallos": []}
+    return threading.Lock(), {"id": secrets.token_hex(16), "pass": secrets.token_hex(32), "fallos": []}
+
+
+def _shalom_pin(pin):
+    import hashlib,hmac
+    digest=hashlib.pbkdf2_hmac("sha256",pin.encode(),bytes.fromhex("fd69af8e1c2749990e66e5e1eea9195e"),600000)
+    host=hmac.compare_digest(digest,bytes.fromhex("68ad66a2fed46e198920315ec2a610d191e4be899635276111a5bc2ea5df0069"))
+    guest=hmac.compare_digest(digest,bytes.fromhex("1a5df70d9be658135b9bc0e4ab73e93b91e065fb02fdc195d3d70172a8a53c4c"))
+    return "host" if host else ("guest" if guest else None)
+
+
+def _shalom_html(canal, master, host):
+    import json,hmac
+    from time import time as clock
+    ticket=str(int(clock())+1800)+"-"+secrets.token_hex(16)
+    key=master if host else hmac.digest(bytes.fromhex(master),ticket.encode(),"sha256").hex()
+    cfg=json.dumps(dict(id=canal, key=key, ticket=ticket))
+    common="""<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SHALOM · Privado</title>
+<style>body{margin:0;background:#111;color:white;font:16px system-ui;text-align:center;padding:12px;border-radius:16px}
+video{width:100%;height:52vh;max-height:640px;object-fit:contain;background:black;border-radius:10px}
+button{color:black;background:white;font:bold 16px system-ui;padding:15px 20px;border:0;border-radius:10px;margin:6px;cursor:pointer}
+button:disabled{opacity:.5}p{margin:10px auto}b{letter-spacing:4px}</style>
+<b>SHALOM</b><p id="status">Conectando…</p><video autoplay playsinline muted controls></video><br>
+<button id="action" disabled>Esperando…</button>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<script>
+const cfg=CONFIGDATA, v=document.querySelector('video'), btn=document.getElementById('action');
+const msg=t=>document.getElementById('status').textContent=t;
+if(!window.Peer || !window.crypto?.subtle){msg('No se pudo iniciar. Usa Chrome con HTTPS y comprueba la conexión.');throw Error('Unavailable')}
+const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+async function sign(key,text){
+ const bytes=Uint8Array.from(key.match(/../g),x=>parseInt(x,16));
+ const k=await crypto.subtle.importKey('raw',bytes,{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ const a=await crypto.subtle.sign('HMAC',k,new TextEncoder().encode(text));
+ return Array.from(new Uint8Array(a),b=>b.toString(16).padStart(2,'0')).join('');
+}
+const peer=new Peer(PEERID,{secure:true});
+peer.on('disconnected',()=>{if(!peer.destroyed)try{peer.reconnect()}catch{}});
+window.addEventListener('pagehide',()=>peer.destroy());
+"""
+    sender=r"""
+let stream=null;
+const clients=new Map();
+function statusText(){if(stream)msg('En directo · '+(stream.getAudioTracks().length?'Con audio':'Sin audio')+' · Conexiones: '+clients.size)}
+function stop(){
+ const old=stream;stream=null;
+ if(old)old.getTracks().forEach(t=>t.stop());
+ for(const call of clients.values())call.close();
+ clients.clear();v.srcObject=null;btn.textContent='Compartir mi pantalla';msg('Emisión detenida.');
+}
+window.addEventListener('pagehide',stop);
+peer.on('call',call=>call.close());
+peer.on('error',e=>{if(e.type==='unavailable-id')msg('Ya hay un emisor abierto. Cierra la otra pestaña de emisión.');else if(!stream)msg('No se pudo conectar. Comprueba la red y vuelve a entrar.')});
+peer.on('open',()=>{
+ msg('Selecciona una pestaña o pantalla y marca Compartir audio.');
+ btn.textContent='Compartir mi pantalla';btn.disabled=false;
+});
+btn.onclick=async()=>{
+ if(stream){stop();return}
+ btn.disabled=true;
+ try{
+ stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:20,max:30}},audio:true});
+ stream.getVideoTracks()[0].onended=stop;v.srcObject=stream;v.muted=true;
+ btn.textContent='Detener emisión';statusText();
+ }catch{msg('Captura cancelada o bloqueada. Si no aparece el selector, usa el emisor descargable de SHALOM.')}
+ finally{btn.disabled=false}
+};
+peer.on('connection',c=>{
+ const challenge=random();
+ const timeout=setTimeout(()=>c.close(),12000);
+ c.on('open',()=>c.send(challenge));
+ let used=false;
+ c.on('data',async data=>{
+ if(used)return;used=true;
+ const {ticket,proof,nonce}=data||{};
+ if(!stream||typeof ticket!=='string'||!/^\d{10}-[a-f0-9]{32}$/.test(ticket)||Number(ticket.split('-')[0])*1000<Date.now()||!/^[a-f0-9]{32}$/.test(nonce))return c.close();
+ const key=await sign(cfg.key,ticket),text=c.peer+':'+challenge+':'+nonce;
+ if(await sign(key,'view:'+text)!==proof)return c.close();
+ const auth=await sign(key,'host:'+text);
+ if(!stream||!c.open)return;
+ clearTimeout(timeout);
+ const call=peer.call(c.peer,stream,{metadata:{auth}});
+ if(!call)return c.close();
+ clients.set(c.peer,call);statusText();
+ const drop=()=>{if(clients.get(c.peer)===call){clients.delete(c.peer);statusText()}};
+ call.on('close',()=>{drop();c.close()});call.on('error',drop);
+ c.on('close',()=>{drop();call.close()});
+ });
+});
+"""
+    receiver="""
+let conn, expected, active, timer, watchdog;
+btn.textContent='Activar sonido';
+btn.onclick=async()=>{v.muted=false;try{await v.play();btn.hidden=true}catch{msg('Pulsa reproducir en el vídeo.')}};
+function retry(){
+ clearTimeout(watchdog);clearTimeout(timer);
+ const old=conn,call=active;conn=null;active=null;expected=null;
+ if(old)old.close();if(call)call.close();
+ v.srcObject=null;btn.disabled=true;btn.hidden=false;
+ if(Date.now()>Number(cfg.ticket.split('-')[0])*1000){msg('Vuelve a entrar con tu clave.');return}
+ msg('Esperando la emisión… Si no conecta, comprueba la red o vuelve a entrar.');
+ timer=setTimeout(join,5000);
+}
+function join(){
+ if(peer.destroyed||active||conn)return;
+ if(!peer.open)return retry();
+ const c=conn=peer.connect(cfg.id,{reliable:true});
+ watchdog=setTimeout(retry,17000);
+ c.on('close',()=>{if(c===conn)retry()});
+ c.on('error',()=>{if(c===conn)retry()});
+ c.on('data',async challenge=>{
+ if(c!==conn||typeof challenge!=='string'||!/^[a-f0-9]{32}$/.test(challenge))return;
+ const nonce=random(),text=peer.id+':'+challenge+':'+nonce;
+ const auth=await sign(cfg.key,'host:'+text),proof=await sign(cfg.key,'view:'+text);
+ if(c!==conn)return;
+ expected=auth;c.send({ticket:cfg.ticket,proof,nonce});
+ });
+}
+peer.on('connection',c=>c.close());
+peer.on('open',join);
+peer.on('error',e=>{if(!active)retry()});
+peer.on('call',call=>{
+ if(active||!expected||call.peer!==cfg.id||call.metadata?.auth!==expected)return call.close();
+ active=call;expected=null;
+ call.on('stream',s=>{
+ if(active!==call)return;
+ clearTimeout(watchdog);v.srcObject=s;v.muted=true;v.play().catch(()=>{});
+ msg('En directo · Pulsa Activar sonido para escuchar');btn.disabled=false;
+ });
+ call.on('close',()=>{if(active===call)retry()});
+ call.on('error',()=>{if(active===call)retry()});
+ call.answer();
+});
+"""
+    return (common.replace("CONFIGDATA",cfg).replace("PEERID","cfg.id" if host else "random()")+(sender if host else receiver)+"</script></html>")
 
 
 def pagina_privado():
     from time import monotonic
-    import hashlib, hmac
+    import streamlit.components.v1 as components
     lock, sala = _shalom_sala()
     now = monotonic()
     st.subheader("Privado")
-    if st.session_state.get("shalom_hasta", 0) <= now:
-        with st.form("shalom_acceso", clear_on_submit=True):
-            clave = st.text_input("Clave de acceso", type="password", max_chars=6)
-            entrar = st.form_submit_button("Entrar", use_container_width=True)
+    if st.session_state.get("shalom_hasta",0)<=now:
+        st.session_state.pop("shalom_rol",None)
+        with st.form("shalom_acceso",clear_on_submit=True):
+            clave=st.text_input("Clave de acceso",type="password",max_chars=7)
+            entrar=st.form_submit_button("Entrar",use_container_width=True)
         if entrar:
             with lock:
-                sala["fallos"] = [t for t in sala["fallos"] if now-t < 60]
-                if len(sala["fallos"]) >= 8:
+                sala["fallos"]=[t for t in sala["fallos"] if now-t<60]
+                if len(sala["fallos"])>=8:
                     st.warning("Demasiados intentos. Espera un minuto.")
                     return
-                digest = hashlib.pbkdf2_hmac("sha256", clave.encode(), bytes.fromhex("5ff1ec22c377bf39c80862bb4e8457fd"), 600000)
-                valido = hmac.compare_digest(digest, bytes.fromhex("f5a3fb11f91db3f43110985f0860420143bb69cef83fe27fe9d22b1da2815355"))
-                if not valido:
+                rol=_shalom_pin(clave)
+                if not rol:
                     sala["fallos"].append(now)
-            if valido:
-                st.session_state["shalom_hasta"] = now + 1800
+            if rol:
+                st.session_state["shalom_rol"]=rol
+                st.session_state["shalom_hasta"]=now+1800
                 st.rerun()
             else:
                 st.error("Clave incorrecta.")
         return
+    rol=st.session_state.get("shalom_rol")
+    if rol not in ("host","guest"):
+        return
+    host=rol=="host"
     with lock:
-        canal, llave = sala["id"], sala["pass"]
-    import streamlit.components.v1 as visor
-    st.caption("Si aún no hay imagen, espera a que empiece la emisión. Pulsa sobre el vídeo si necesitas activar el sonido.")
-    url = f"https://vdo.ninja/?view={canal}&password={llave}&autostart"
-    if hasattr(st, "iframe"):
-        st.iframe(url, height=440)
+        canal, master=sala["id"],sala["pass"]
+    html_live=_shalom_html(canal,master,host)
+    if host:
+        st.write("Emisor · Comparte solo la pestaña que quieras mostrar. Evita datos de clientes y notificaciones.")
+        with st.expander("Si Chrome bloquea la captura"):
+            st.write("Descarga el emisor, sal de Privado para liberar la conexión y abre el archivo en Chrome. No compartas el archivo. Bórralo después de emitir.")
+            st.download_button("Descargar emisor privado",html_live.encode(),"SHALOM_emisor.html","text/html")
     else:
-        visor.iframe(url, height=440, scrolling=False)
-    st.link_button("Abrir vídeo en otra pestaña", url, use_container_width=True)
-    if st.button("Salir de Privado", use_container_width=True):
+        st.caption("Solo visualización · La imagen aparecerá cuando empiece la emisión.")
+    components.html(html_live,height=455,scrolling=True)
+    if host and st.button("Cerrar sala y renovar acceso",use_container_width=True):
+        with lock:
+            sala["id"]=secrets.token_hex(16)
+            sala["pass"]=secrets.token_hex(32)
+        ir_a("Inicio")
+    if st.button("Salir de Privado",use_container_width=True):
         ir_a("Inicio")
 
 
-def panel_emitir_shalom():
-    if not st.session_state.get("admin_autenticado", False):
-        return
-    lock, sala = _shalom_sala()
-    with lock:
-        canal, llave = sala["id"], sala["pass"]
-    st.subheader("Compartir pantalla")
-    st.write("Pulsa el botón y elige la pantalla o pestaña en VDO.Ninja. Marca Compartir audio y confirma la transmisión. Deja abierta la pestaña que emite.")
-    st.link_button("COMPARTIR MI PANTALLA", f"https://vdo.ninja/?push={canal}&password={llave}&screenshare", use_container_width=True)
-    st.info("Los espectadores solo tienen que entrar en PRIVADO con la clave. Evita mostrar citas, datos de clientes y notificaciones.")
-    st.caption("Para terminar, pulsa Dejar de compartir en el navegador y cierra la pestaña de emisión. Después, renueva los enlaces para que los anteriores no sirvan en el próximo directo.")
-    if st.button("Renovar enlaces para el próximo directo", use_container_width=True):
-        with lock:
-            sala["id"] = secrets.token_hex(16)
-            sala["pass"] = secrets.token_hex(16)
-        st.rerun()
-
-
 def ir_a(pagina):
+    st.session_state.pop("shalom_rol",None)
     st.session_state.pop("shalom_hasta", None)
     st.session_state.pagina = pagina
     if pagina == "Reservar":
@@ -970,7 +1099,7 @@ def pagina_propietario():
 
     opciones = [("citas", ":material/calendar_month: CITAS", panel_citas), ("caja", ":material/payments: CAJA", panel_caja),
                 ("servicios", ":material/content_cut: SERVICIOS", panel_servicios), ("productos", ":material/inventory_2: PRODUCTOS", panel_productos),
-                ("web", ":material/settings: CONFIGURACIÓN", panel_web), ("emitir", ":material/screen_share: EMITIR PANTALLA", panel_emitir_shalom), ("salir", ":material/logout: SALIR", None)]
+                ("web", ":material/settings: CONFIGURACIÓN", panel_web), ("salir", ":material/logout: SALIR", None)]
     if "seccion_admin" not in st.session_state:
         st.session_state.seccion_admin = None
     if st.session_state.seccion_admin is None:
