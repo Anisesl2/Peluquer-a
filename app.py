@@ -21,108 +21,65 @@ APK_ANDROID_BASE64 = 'UEsDBAAAAAAIACEIIQIFRwgrNAAAADgAAAA5AAAATUVUQS1JTkYvY29tL2
 # ============================================================
 
 st.set_page_config(
-    page_title="Peluquería Edu",
-    page_icon="💈",
+    page_title="SHALOM · Peluquería",
+    page_icon="✂",
     layout="wide",
     initial_sidebar_state="collapsed"
 )
 
 # ============================================================
-# DISEÑO NEGRO Y DORADO
+# DISEÑO NEGRO Y BLANCO
 # ============================================================
 
 st.markdown("""
 <style>
-:root {--cream:#f4f4f5;--muted:#aeb5bf;--champagne-light:#e2c48e;--line:#39414c;}
-.stApp {background:#141619;color:var(--cream);font-family:system-ui,sans-serif;}
-header[data-testid="stHeader"] {background:#141619;}
-.block-container {max-width:1100px;padding:2rem 1.5rem 2rem;}
-h1,h2,h3,h4 {color:var(--champagne-light)!important;font-family:system-ui,sans-serif;}
-.stButton button, .stFormSubmitButton button {background:#303b49;color:white!important;border:1px solid #536173;border-radius:12px;min-height:56px;font-size:17px;font-weight:650;width:100%;white-space:normal;}
-.stButton button:hover,.stFormSubmitButton button:hover {filter:brightness(1.2);border-color:#e2c48e;color:white!important;}
-.stButton button p,.stFormSubmitButton button p {font-size:inherit;color:inherit;}
-.stButton button[kind="primary"],.stFormSubmitButton button {background:#24634a;}
-.st-key-menu_publico button,.st-key-menu_admin button {min-height:108px;font-size:20px;}
-.st-key-menu_publico [class*="st-key-nav_Reservar"] button,.st-key-menu_admin .st-key-admin_caja button {background:#24634a;}
-.st-key-menu_publico [class*="st-key-nav_Servicios"] button,.st-key-menu_admin .st-key-admin_citas button {background:#294c70;}
-.st-key-menu_publico .st-key-nav_Inicio button,.st-key-menu_admin .st-key-admin_servicios button {background:#73582d;}
-.st-key-menu_admin .st-key-admin_productos button {background:#654574;}
-.st-key-menu_admin .st-key-admin_salir button {background:#783939;}
+.stApp {background:#080808;color:#fafafa;font-family:system-ui,sans-serif;filter:grayscale(1)}
+header[data-testid="stHeader"]{background:#080808}
+.block-container{max-width:1120px;padding:3.75rem clamp(14px,3vw,40px) 2rem}
+h1,h2,h3,h4,.stApp [data-testid="stWidgetLabel"] p,[data-testid="stMetricValue"]{color:white!important}
+.stApp [data-testid="stWidgetLabel"] p{font-size:17px}
+.shalom-brand{text-align:center;border-block:1px solid #474747;padding:20px 0 23px;margin-bottom:8px;background:radial-gradient(ellipse at 50% 140%,#242424,transparent 71%)}
+.shalom-brand svg{width:30px;vertical-align:middle;margin-bottom:5px}
+.brand-kicker,.brand-tag{font:600 12px system-ui;letter-spacing:.28em;color:#ddd}
+.brand-kicker:before,.brand-kicker:after{content:"";display:inline-block;width:42px;border-top:1px solid #999;margin:0 15px 4px}
+.shalom-brand h1{font:normal clamp(40px,8vw,82px)/1.13 Georgia,serif!important;letter-spacing:.14em;padding:3px 0 4px .14em!important;overflow-wrap:anywhere}
+.brand-tag{font-size:11px;letter-spacing:.19em}
 .st-key-menu_publico [data-testid="stHorizontalBlock"],.st-key-menu_admin [data-testid="stHorizontalBlock"] {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px!important;}
 .st-key-menu_publico [data-testid="stColumn"],.st-key-menu_admin [data-testid="stColumn"] {width:100%!important;min-width:0!important;}
-[data-testid="stMetric"],.info-card,[data-testid="stForm"] {background:#222831;border:1px solid #39414c;border-radius:12px;padding:18px;}
-[data-testid="stMetricValue"] {color:#e2c48e;}
-[data-testid="stMetricLabel"] {color:#e5e7eb;}
-[data-baseweb="input"],[data-baseweb="select"],[data-baseweb="textarea"] {min-height:48px;}
-[data-testid="stWidgetLabel"] p {font-size:16px;}
-.section-title {margin:16px 0;text-align:center;}.section-title p,.small-text {color:#aeb5bf;}
-.gold-line {height:2px;width:48px;background:#e2c48e;margin:12px auto;}
-.footer {text-align:center;color:#aeb5bf;margin-top:24px;padding:16px;border-top:1px solid #39414c;}
 .service-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}.service-grid .info-card {text-align:center;overflow-wrap:anywhere;}
-@media(max-width:768px){.block-container{padding:1rem .75rem 2rem;}.st-key-menu_publico button,.st-key-menu_admin button{min-height:92px;font-size:16px;}.info-card{padding:12px;} .service-grid h3{font-size:16px;} [data-testid="stMetricValue"]{font-size:1.4rem;}}
-
 .st-key-agenda_visual [data-testid="stHorizontalBlock"] {display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px!important;}
 .st-key-agenda_visual [data-testid="stColumn"] {width:100%!important;min-width:0!important;}
-.st-key-agenda_visual button {min-height:78px;font-size:16px;padding:8px;}
-.st-key-agenda_visual [class*="st-key-agenda_libre_"] button {background:#246747;}
-.st-key-agenda_visual [class*="st-key-agenda_reservada_"] button {background:#963c3c;}
-.st-key-agenda_visual [class*="st-key-agenda_pendiente_"] button {background:#8a6015;}
-.st-key-agenda_visual [class*="st-key-agenda_cobrada_"] button {background:#235c92;}
-.st-key-agenda_visual button[kind="primary"] {outline:3px solid #e2c48e;outline-offset:-3px;}
-@media(max-width:600px){.st-key-agenda_visual button{font-size:13px;min-height:72px;}}
-
 .st-key-reserva_servicios [data-testid="stHorizontalBlock"], .st-key-reserva_dias [data-testid="stHorizontalBlock"], .st-key-reserva_horas [data-testid="stHorizontalBlock"] {display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px!important;}
 .st-key-reserva_servicios_admin [data-testid="stHorizontalBlock"], .st-key-reserva_servicios [data-testid="stHorizontalBlock"] {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));}
 .st-key-reserva_servicios [data-testid="stColumn"],.st-key-reserva_dias [data-testid="stColumn"],.st-key-reserva_horas [data-testid="stColumn"] {width:100%!important;min-width:0!important;}
-.st-key-reserva_servicios_admin button,.st-key-reserva_servicios button {min-height:110px;background:#303b49;}
-.st-key-reserva_horas button {background:#246747;min-height:54px;}
-.st-key-reserva_horas [class*="st-key-r_ocupada_"] button {background:#963c3c;opacity:.8;}
-.st-key-reserva_horas [class*="st-key-r_pasada_"] button {background:#41454b;opacity:.65;}
-.st-key-reserva_horas button[kind="primary"],.st-key-reserva_dias button[kind="primary"] {background:#c7ad7b;color:#171713!important;}
-@media(max-width:600px){.st-key-reserva_servicios button,.st-key-reserva_dias button,.st-key-reserva_horas button{font-size:14px;padding:6px;}}
-
-/* Contraste de formularios en el tema oscuro, también con tema claro de Streamlit. */
-.stApp [data-testid="stWidgetLabel"], .stApp [data-testid="stWidgetLabel"] p,
-.stApp [data-testid="stWidgetLabel"] span, .stApp [data-testid="stCheckbox"] label,
-.stApp [data-testid="stCheckbox"] label p {color:#f4f4f5!important;font-size:16px!important;font-weight:600;}
-.stApp [data-testid="stTextInput"] [data-baseweb="input"] {background:#303b49!important;border-color:#687687!important;}
-.stApp [data-testid="stTextInput"] input {background:#303b49!important;color:#ffffff!important;caret-color:#ffffff;font-size:16px!important;}
-.stApp [data-testid="stTextInput"] input::placeholder {color:#c6ced8!important;opacity:1;}
-[class*="st-key-empleados_"] button {min-height:100px;font-size:19px;}
 [class*="st-key-empleados_"] [data-testid="stHorizontalBlock"] {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
 [class*="st-key-empleados_"] [data-testid="stColumn"] {width:100%!important;min-width:0!important;}
-
-/* Identidad premium y ergonomía táctil */
-.stApp {background:#111315; color:#f5f2eb;}
-header[data-testid="stHeader"] {background:#111315;}
-.block-container {max-width:1200px;padding:1.5rem 2rem 2rem;}
-.edu-brand {text-align:center;padding:24px 12px 26px;margin:0 0 18px;border:1px solid #51483a;border-radius:22px;background:radial-gradient(ellipse at top,#302a20,#191b1e 70%);}
-.edu-brand svg {width:40px;height:40px;color:#d7b77d;margin-bottom:8px;}
-.edu-brand .brand-kicker {color:#d7b77d;font-size:13px;font-weight:650;letter-spacing:.32em;}
-.edu-brand h1 {font-family:Georgia,serif!important;font-size:clamp(36px,6vw,64px)!important;letter-spacing:.12em;line-height:1.15;margin:6px 0!important;padding:0!important;color:#f4e3bf!important;overflow-wrap:anywhere;}
-.edu-brand .brand-tag {font-size:11px;letter-spacing:.16em;color:#c4b8a4;margin-top:12px;}
-.stButton button,.stFormSubmitButton button {min-height:64px;border-radius:16px;border:1px solid #51483a;background:#25292e;box-shadow:0 3px 8px #0003;font-size:18px;font-weight:650;padding:12px;touch-action:manipulation;}
-.stButton button:focus-visible,.stFormSubmitButton button:focus-visible {outline:3px solid #e2c48e;outline-offset:2px;}
-.stButton button:active,.stFormSubmitButton button:active {transform:scale(.985);}
-.st-key-menu_publico button,.st-key-menu_admin button {min-height:122px;font-size:21px;background:linear-gradient(145deg,#2c3035,#202327)!important;border-color:#62543e;}
-.st-key-menu_publico [class*="st-key-nav_Reservar"] button,.st-key-menu_admin .st-key-admin_caja button {background:linear-gradient(145deg,#3d594b,#243c32)!important;}
-.st-key-menu_admin .st-key-admin_salir button {background:#35282a!important;}
-.st-key-menu_publico [data-testid="stHorizontalBlock"],.st-key-menu_admin [data-testid="stHorizontalBlock"] {gap:16px!important;}
-[class*="st-key-empleados_"] button {min-height:100px;font-size:20px;}
-[class*="st-key-empleados_"] button[kind="primary"] {background:#d7b77d;color:#181512!important;border-color:#f4e3bf;}
-.st-key-agenda_visual button,.st-key-reserva_horas button {min-height:76px;font-size:17px;border-radius:13px;}
-.st-key-agenda_visual [class*="st-key-agenda_libre_"] button,.st-key-reserva_horas button {background:#246747;border-color:#438768;}
-.st-key-agenda_visual [class*="st-key-agenda_reservada_"] button,.st-key-reserva_horas [class*="st-key-r_ocupada_"] button {background:#963c3c;border-color:#bd6262;color:white!important;opacity:1;}
-.st-key-agenda_visual [class*="st-key-agenda_cobrada_"] button {background:#235c92;}
-.st-key-reserva_horas button[kind="primary"] {outline:3px solid #e2c48e;outline-offset:-3px;}
-[data-testid="stMetric"],.info-card,[data-testid="stForm"] {background:#202327;border:1px solid #51483a;border-radius:18px;}
-[data-baseweb="input"],[data-baseweb="select"],[data-baseweb="textarea"] {min-height:54px;}
-@media (min-width:601px) and (max-width:1366px) {.block-container{padding:1.25rem 1.5rem 2rem;}.edu-brand{padding:18px 12px;}.st-key-menu_publico button,.st-key-menu_admin button{min-height:112px;}}
-@media(max-width:600px){.block-container{padding:1rem .75rem 2rem;}.edu-brand{padding:16px 8px;}.edu-brand .brand-tag{font-size:9px;}.st-key-menu_publico button,.st-key-menu_admin button{min-height:96px;font-size:16px;}[class*="st-key-empleados_"] button{font-size:16px;min-height:86px;}.st-key-agenda_visual button,.st-key-reserva_horas button{font-size:13px;min-height:70px;padding:6px;}}
-.st-key-descarga_android {margin-top:20px;text-align:center;}
-.st-key-descarga_android [data-testid="stDownloadButton"] button {background:#c6a46c!important;color:#17191c!important;border:1px solid #e2c48e;border-radius:16px;min-height:84px;font-size:19px;font-weight:750;width:100%;}
-.st-key-descarga_android [data-testid="stDownloadButton"] button:hover {background:#e2c48e!important;color:#17191c!important;}
-.st-key-descarga_android [data-testid="stDownloadButton"] button p {color:#17191c!important;font-size:inherit;}
+.stApp :is(.stButton,.stFormSubmitButton,.stDownloadButton) button{width:100%;min-height:68px;padding:12px;border:1px solid #555;border-radius:16px;background:#191919;color:white;font:600 18px/1.3 system-ui;touch-action:manipulation;transition:background .15s,transform .15s}
+.stApp button p{font:inherit!important;color:inherit!important;line-height:1.28!important}
+.stApp :is(.st-key-menu_publico,.st-key-menu_admin) button{min-height:126px;font-size:clamp(19px,2.6vw,24px);background:linear-gradient(135deg,#242424,#131313);letter-spacing:.01em}
+.stApp :is(.st-key-menu_publico,.st-key-menu_admin) button [data-testid="stIconMaterial"]{font-size:30px!important;color:inherit}
+.stApp :is(.st-key-reserva_servicios,.st-key-reserva_servicios_admin,[class*="st-key-empleados_"]) button{min-height:110px;font-size:20px}
+.stApp :is(.st-key-agenda_visual,.st-key-reserva_horas,.st-key-reserva_dias) button{min-height:82px;padding:8px;font-size:17px}
+.stApp .st-key-agenda_visual [class*="st-key-agenda_reservada_"] button{background:#353535;border:2px solid #ddd}
+.stApp .st-key-agenda_visual [class*="st-key-agenda_cobrada_"] button{background:#292929;border:2px dashed #bbb}
+.stApp .stButton button[kind="primary"],.stApp .stFormSubmitButton button,.stApp .st-key-menu_publico .st-key-nav_Reservar button,.stApp .st-key-menu_admin .st-key-admin_caja button{background:#fafafa!important;color:#080808!important;border:2px solid white!important}
+.stApp .stButton button:disabled{background:#101010;color:#aaa;border:1px dashed #555;opacity:1}
+.stApp button:enabled:hover{border-color:white;filter:brightness(1.2)}
+.stApp button:enabled:active{transform:scale(.98)}
+.stApp button:focus-visible{outline:3px solid white;outline-offset:3px}
+.stApp .stDownloadButton button{min-height:84px;background:#080808;border:2px solid #ddd;letter-spacing:.045em}
+.st-key-descarga_android,.section-title,.footer{text-align:center}
+.section-title{margin:12px 0}.section-title h2{font-size:21px;letter-spacing:.05em;padding-bottom:6px}
+.section-title p,.small-text,.footer,.stApp [data-testid="stCaptionContainer"] p{color:#ccc}
+.footer{margin-top:24px;padding:22px;border-top:1px solid #444;font-size:14px}
+.footer strong{font:24px Georgia;letter-spacing:.14em;color:white}
+.info-card,[data-testid="stForm"],[data-testid="stMetric"]{padding:18px;border:1px solid #424242;border-radius:16px;background:#151515}
+.info-card h3{font-size:18px}.info-card h2{font:36px Georgia!important}
+[data-baseweb="input"],[data-baseweb="select"],[data-baseweb="textarea"]{min-height:56px}
+.stApp [data-baseweb="input"],.stApp [data-baseweb="input"] input{background:#222!important;color:white!important;caret-color:white}
+.stApp input::placeholder{color:#bbb!important}
+@media(max-width:600px){.stApp :is(.st-key-menu_publico,.st-key-menu_admin) button{font-size:16px;min-height:108px;padding:8px}.stApp :is(.st-key-agenda_visual,.st-key-reserva_horas,.st-key-reserva_dias) button{font-size:14px;padding:4px}.brand-tag{font-size:9px}.shalom-brand{padding:14px 0}.service-grid{grid-template-columns:1fr}}
+@media(min-width:601px) and (max-height:850px){.shalom-brand{padding:12px 0}.shalom-brand h1{font-size:52px!important}.shalom-brand svg{display:none}.stApp :is(.st-key-menu_publico,.st-key-menu_admin) button{min-height:116px}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -342,7 +299,7 @@ def inicializar_base_datos():
                 """)
 
                 valores_iniciales = {
-                    "nombre": "PELUQUERÍA EDU",
+                    "nombre": "SHALOM",
                     "eslogan": "TU ESTILO, NUESTRA PASIÓN",
                     "descripcion": "Cuidamos cada detalle para que salgas con tu mejor imagen.",
                     "direccion": "",
@@ -414,6 +371,8 @@ def obtener_configuracion():
     for fila in filas:
         configuracion[fila["clave"]] = fila["valor"] or ""
 
+    if configuracion.get("nombre", "").strip().upper() in ("", "EDU", "PELUQUERÍA", "PELUQUERIA", "PELUQUERÍA EDU", "PELUQUERIA EDU"):
+        configuracion["nombre"] = "SHALOM"
     return configuracion
 
 
@@ -585,22 +544,22 @@ def ir_a(pagina):
 # ============================================================
 
 def mostrar_encabezado(config):
-    nombre = escape(config.get("nombre", "PELUQUERÍA EDU"))
+    nombre = escape(config.get("nombre", "SHALOM"))
     logo = config.get("logo", "").strip()
     if logo:
         st.image(logo, width=100)
     titulo = config.get("nombre", "").strip()
-    marca = "EDU" if titulo.upper() in ("", "PELUQUERÍA", "PELUQUERIA", "PELUQUERÍA EDU", "PELUQUERIA EDU") else escape(titulo)
+    marca = escape(titulo or "SHALOM")
     st.markdown(f"""
-    <div class="edu-brand">
+    <div class="shalom-brand">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.2 8.2 21 21M8.2 15.8 21 3M14 10l-2 2"/></svg>
       <div class="brand-kicker">PELUQUERÍA</div>
       <h1>{marca}</h1>
-      <div class="brand-tag">ESTILO · PRECISIÓN · PROFESIONALIDAD</div>
+      <div class="brand-tag">CORTE  ·  BARBA  ·  ESTILO</div>
     </div>
     """, unsafe_allow_html=True)
-    paginas = [("Reservar", "📅 Reservar cita"), ("Servicios", "✂️ Servicios y precios"),
-               ("Inicio", "🏠 Inicio"), ("Propietario", "🔐 Propietario")]
+    paginas = [("Reservar", ":material/calendar_month: Reservar cita"), ("Servicios", ":material/content_cut: Servicios y precios"),
+               ("Inicio", ":material/home: Inicio"), ("Propietario", ":material/lock: Propietario")]
     if st.session_state.pagina == "Inicio":
         with st.container(key="menu_publico"):
             for i in range(0, len(paginas), 2):
@@ -620,7 +579,7 @@ def mostrar_encabezado(config):
 
 def mostrar_footer(config):
 
-    nombre = escape(config.get("nombre", "PELUQUERÍA EDU"))
+    nombre = escape(config.get("nombre", "SHALOM"))
 
     st.markdown(f"""
     <div class="footer">
@@ -645,9 +604,9 @@ def pagina_inicio(config):
 
     with st.container(key="descarga_android"):
         st.download_button(
-            "⬇ DESCARGAR APP ANDROID",
+            ":material/download: DESCARGAR APP ANDROID",
             data=base64.b64decode(APK_ANDROID_BASE64),
-            file_name="Peluqueria-Edu.apk",
+            file_name="SHALOM.apk",
             mime="application/vnd.android.package-archive",
             use_container_width=True,
             key="descargar_apk_inicio"
@@ -668,7 +627,7 @@ def pagina_servicios():
         return
     tarjetas = "".join(f'<div class="info-card"><h3>{escape(x["nombre"])}</h3><h2>{euros(x["precio"])}</h2></div>' for x in servicios)
     st.markdown(f'<div class="service-grid">{tarjetas}</div>', unsafe_allow_html=True)
-    if st.button("📅 RESERVAR CITA", use_container_width=True, type="primary"):
+    if st.button(":material/calendar_month: RESERVAR CITA", use_container_width=True, type="primary"):
         ir_a("Reservar")
 
 
@@ -682,7 +641,7 @@ def elegir_servicio_tactil(servicios, clave, seleccionado=None):
         for i in range(0, len(servicios), 2):
             for col, servicio in zip(st.columns(2), servicios[i:i+2]):
                 with col:
-                    if st.button(f"✂️ {servicio['nombre']} · {euros(servicio['precio'])}", key=f"{clave}_serv_{servicio['id']}", type="primary" if seleccionado == servicio['id'] else "secondary", use_container_width=True):
+                    if st.button(f":material/content_cut: {servicio['nombre']} · {euros(servicio['precio'])}", key=f"{clave}_serv_{servicio['id']}", type="primary" if seleccionado == servicio['id'] else "secondary", use_container_width=True):
                         return servicio['id']
     return None
 
@@ -693,7 +652,7 @@ def elegir_empleado(clave, actual=None):
     with st.container(key="empleados_" + clave):
         for col, nombre in zip(st.columns(2), EMPLEADOS):
             with col:
-                if st.button("👤 " + nombre.upper(), key=f"{clave}_{nombre}", type="primary" if actual == nombre else "secondary", use_container_width=True):
+                if st.button(":material/person: " + nombre.upper(), key=f"{clave}_{nombre}", type="primary" if actual == nombre else "secondary", use_container_width=True):
                     return nombre
     return None
 
@@ -835,7 +794,7 @@ def panel_cambiar_pin():
 
     st.markdown("---")
 
-    with st.expander("🔐 CAMBIAR PIN DE ACCESO", expanded=False):
+    with st.expander(":material/lock: CAMBIAR PIN DE ACCESO", expanded=False):
 
         st.write(
             "Cambia el PIN que utilizas para entrar al panel de propietario. "
@@ -941,9 +900,9 @@ def pagina_propietario():
     </div>
     """, unsafe_allow_html=True)
 
-    opciones = [("citas", "📅 CITAS", panel_citas), ("caja", "💰 CAJA", panel_caja),
-                ("servicios", "✂️ SERVICIOS", panel_servicios), ("productos", "🧴 PRODUCTOS", panel_productos),
-                ("web", "⚙️ CONFIGURACIÓN", panel_web), ("salir", "🚪 SALIR", None)]
+    opciones = [("citas", ":material/calendar_month: CITAS", panel_citas), ("caja", ":material/payments: CAJA", panel_caja),
+                ("servicios", ":material/content_cut: SERVICIOS", panel_servicios), ("productos", ":material/inventory_2: PRODUCTOS", panel_productos),
+                ("web", ":material/settings: CONFIGURACIÓN", panel_web), ("salir", ":material/logout: SALIR", None)]
     if "seccion_admin" not in st.session_state:
         st.session_state.seccion_admin = None
     if st.session_state.seccion_admin is None:
@@ -991,17 +950,17 @@ def panel_citas():
     c3.metric("Pendiente", euros(pendiente))
     if st.session_state.pop('agenda_mensaje', None):
         st.success("Operación realizada correctamente.")
-    st.caption("🟩 Libre · 🟥 Reservada · 🟦 Cobrada")
+    st.caption("○ Libre · ● Reservada · ✓ Cobrada · ◷ Pendiente")
     ahora = datetime.now(ZoneInfo('Europe/Madrid'))
     def estado(hora):
         cita = por_hora.get(hora)
         if not cita:
-            return 'libre', 'Libre'
+            return 'libre', '○ Libre'
         if cita['pagada']:
-            return 'cobrada', 'Cobrada'
+            return 'cobrada', '✓ Cobrada'
         if (fecha, hora) <= (ahora.date(), ahora.strftime('%H:%M')):
-            return 'pendiente', 'Pendiente'
-        return 'reservada', 'Reservada'
+            return 'pendiente', '◷ Pendiente'
+        return 'reservada', '● Reservada'
     seleccion = st.session_state.get('agenda_seleccion')
     horarios = [h for h in sorted(set(generar_horarios()) | set(por_hora)) if (fecha,h) > (ahora.date(),ahora.strftime("%H:%M"))]
     if seleccion and (seleccion[0] != fecha or seleccion[1] not in horarios):
@@ -1342,7 +1301,7 @@ def panel_servicios():
         st.warning("Este servicio está desactivado y no aparece en las reservas.")
 
     if st.button(
-        "🗑️ ELIMINAR SERVICIO",
+        ":material/delete: ELIMINAR SERVICIO",
         key="eliminar_servicio"
     ):
 
@@ -1465,7 +1424,7 @@ def panel_productos():
         st.rerun()
 
     if st.button(
-        "🗑️ ELIMINAR PRODUCTO",
+        ":material/delete: ELIMINAR PRODUCTO",
         key="eliminar_producto"
     ):
 
