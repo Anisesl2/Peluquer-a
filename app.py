@@ -559,16 +559,34 @@ def pagina_privado():
         return
     with lock:
         canal, llave = sala["id"], sala["pass"]
-    st.write("En el PC que emite, elige la pantalla o pestaña y marca Compartir audio. En el otro dispositivo pulsa Ver y escuchar.")
-    st.link_button("Compartir mi pantalla", f"https://vdo.ninja/?push={canal}&password={llave}&screenshare", use_container_width=True)
-    st.link_button("Ver y escuchar", f"https://vdo.ninja/?view={canal}&password={llave}", use_container_width=True)
-    st.caption("VDO.Ninja se abre en otra pestaña. No reenvíes los enlaces. Para finalizar pulsa Dejar de compartir en el navegador y cierra la pestaña de emisión.")
-    if st.button("Renovar enlaces para la siguiente emisión", use_container_width=True):
-        with lock:
-            sala.update(id=secrets.token_hex(16), **{"pass": secrets.token_hex(16)})
-        st.rerun()
+    import streamlit.components.v1 as visor
+    st.caption("Si aún no hay imagen, espera a que empiece la emisión. Pulsa sobre el vídeo si necesitas activar el sonido.")
+    url = f"https://vdo.ninja/?view={canal}&password={llave}&autostart"
+    if hasattr(st, "iframe"):
+        st.iframe(url, height=440)
+    else:
+        visor.iframe(url, height=440, scrolling=False)
+    st.link_button("Abrir vídeo en otra pestaña", url, use_container_width=True)
     if st.button("Salir de Privado", use_container_width=True):
         ir_a("Inicio")
+
+
+def panel_emitir_shalom():
+    if not st.session_state.get("admin_autenticado", False):
+        return
+    lock, sala = _shalom_sala()
+    with lock:
+        canal, llave = sala["id"], sala["pass"]
+    st.subheader("Compartir pantalla")
+    st.write("Pulsa el botón y elige la pantalla o pestaña en VDO.Ninja. Marca Compartir audio y confirma la transmisión. Deja abierta la pestaña que emite.")
+    st.link_button("COMPARTIR MI PANTALLA", f"https://vdo.ninja/?push={canal}&password={llave}&screenshare", use_container_width=True)
+    st.info("Los espectadores solo tienen que entrar en PRIVADO con la clave. Evita mostrar citas, datos de clientes y notificaciones.")
+    st.caption("Para terminar, pulsa Dejar de compartir en el navegador y cierra la pestaña de emisión. Después, renueva los enlaces para que los anteriores no sirvan en el próximo directo.")
+    if st.button("Renovar enlaces para el próximo directo", use_container_width=True):
+        with lock:
+            sala["id"] = secrets.token_hex(16)
+            sala["pass"] = secrets.token_hex(16)
+        st.rerun()
 
 
 def ir_a(pagina):
@@ -952,7 +970,7 @@ def pagina_propietario():
 
     opciones = [("citas", ":material/calendar_month: CITAS", panel_citas), ("caja", ":material/payments: CAJA", panel_caja),
                 ("servicios", ":material/content_cut: SERVICIOS", panel_servicios), ("productos", ":material/inventory_2: PRODUCTOS", panel_productos),
-                ("web", ":material/settings: CONFIGURACIÓN", panel_web), ("salir", ":material/logout: SALIR", None)]
+                ("web", ":material/settings: CONFIGURACIÓN", panel_web), ("emitir", ":material/screen_share: EMITIR PANTALLA", panel_emitir_shalom), ("salir", ":material/logout: SALIR", None)]
     if "seccion_admin" not in st.session_state:
         st.session_state.seccion_admin = None
     if st.session_state.seccion_admin is None:
