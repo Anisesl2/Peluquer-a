@@ -21,7 +21,7 @@ APK_ANDROID_BASE64 = 'UEsDBBQAAAAAAAAAIQCzOrCJUA8AAFAPAAAMAAYAY2xhc3NlczIuZGV4/s
 # ============================================================
 
 st.set_page_config(
-    page_title="SHALOM · Peluquería",
+    page_title="Peluquería",
     page_icon="✂",
     layout="wide",
     initial_sidebar_state="collapsed"
@@ -299,7 +299,7 @@ def inicializar_base_datos():
                 """)
 
                 valores_iniciales = {
-                    "nombre": "SHALOM",
+                    "nombre": "Peluquería",
                     "eslogan": "TU ESTILO, NUESTRA PASIÓN",
                     "descripcion": "Cuidamos cada detalle para que salgas con tu mejor imagen.",
                     "direccion": "",
@@ -371,8 +371,8 @@ def obtener_configuracion():
     for fila in filas:
         configuracion[fila["clave"]] = fila["valor"] or ""
 
-    if configuracion.get("nombre", "").strip().upper() in ("", "EDU", "PELUQUERÍA", "PELUQUERIA", "PELUQUERÍA EDU", "PELUQUERIA EDU"):
-        configuracion["nombre"] = "SHALOM"
+    if configuracion.get("nombre", "").strip().upper() in ("", "SHALOM", "EDU", "PELUQUERÍA", "PELUQUERIA", "PELUQUERÍA EDU", "PELUQUERIA EDU"):
+        configuracion["nombre"] = "Peluquería"
     return configuracion
 
 
@@ -546,12 +546,12 @@ def _shalom_html(canal, master, host):
     key=master if host else hmac.digest(bytes.fromhex(master),ticket.encode(),"sha256").hex()
     cfg=json.dumps(dict(id=canal, key=key, ticket=ticket))
     common="""<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SHALOM · Privado</title>
+<title>Peluquería · Privado</title>
 <style>body{margin:0;background:#111;color:white;font:16px system-ui;text-align:center;padding:12px;border-radius:16px}
 video{width:100%;height:52vh;max-height:640px;object-fit:contain;background:black;border-radius:10px}
 button{color:black;background:white;font:bold 16px system-ui;padding:15px 20px;border:0;border-radius:10px;margin:6px;cursor:pointer}
 button:disabled{opacity:.5}p{margin:10px auto}b{letter-spacing:4px}</style>
-<b>SHALOM</b><p id="status">Conectando…</p><video autoplay playsinline muted controls></video><br>
+<b>Peluquería</b><p id="status">Conectando…</p><video autoplay playsinline muted controls></video><br>
 <button id="action" disabled>Esperando…</button>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>
@@ -593,7 +593,7 @@ btn.onclick=async()=>{
  stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:20,max:30}},audio:true});
  stream.getVideoTracks()[0].onended=stop;v.srcObject=stream;v.muted=true;
  btn.textContent='Detener emisión';statusText();
- }catch{msg('Captura cancelada o bloqueada. Si no aparece el selector, usa el emisor descargable de SHALOM.')}
+ }catch{msg('Captura cancelada o bloqueada. Si no aparece el selector, usa el emisor descargable de Peluquería.')}
  finally{btn.disabled=false}
 };
 peer.on('connection',c=>{
@@ -739,7 +739,7 @@ def pagina_privado():
         st.write("Emisor · Comparte solo la pestaña que quieras mostrar. Evita datos de clientes y notificaciones.")
         with st.expander("Si Chrome bloquea la captura"):
             st.write("Descarga el emisor, sal de Privado para liberar la conexión y abre el archivo en Chrome. No compartas el archivo. Bórralo después de emitir.")
-            st.download_button("Descargar emisor privado",html_live.encode(),"SHALOM_emisor.html","text/html")
+            st.download_button("Descargar emisor privado",html_live.encode(),"Peluqueria_emisor.html","text/html")
     else:
         st.caption("Solo visualización · La imagen aparecerá cuando empiece la emisión.")
     if host:
@@ -794,16 +794,15 @@ def ir_a(pagina):
 # ============================================================
 
 def mostrar_encabezado(config):
-    nombre = escape(config.get("nombre", "SHALOM"))
+    nombre = escape(config.get("nombre", "Peluquería"))
     logo = config.get("logo", "").strip()
     if logo:
         st.image(logo, width=100)
     titulo = config.get("nombre", "").strip()
-    marca = escape(titulo or "SHALOM")
+    marca = escape(titulo or "Peluquería")
     st.markdown(f"""
     <div class="shalom-brand">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.2 8.2 21 21M8.2 15.8 21 3M14 10l-2 2"/></svg>
-      <div class="brand-kicker">PELUQUERÍA</div>
       <h1>{marca}</h1>
       <div class="brand-tag">CORTE  ·  BARBA  ·  ESTILO</div>
     </div>
@@ -831,7 +830,7 @@ def mostrar_encabezado(config):
 
 def mostrar_footer(config):
 
-    nombre = escape(config.get("nombre", "SHALOM"))
+    nombre = escape(config.get("nombre", "Peluquería"))
 
     st.markdown(f"""
     <div class="footer">
@@ -860,7 +859,7 @@ def pagina_inicio(config):
         st.download_button(
             ":material/download: DESCARGAR APP ANDROID",
             data=base64.b64decode(APK_ANDROID_BASE64),
-            file_name="SHALOM.apk",
+            file_name="Peluqueria.apk",
             mime="application/vnd.android.package-archive",
             use_container_width=True,
             key="descargar_apk_inicio"
